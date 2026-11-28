@@ -27,8 +27,12 @@ const money = (cents: number | null, locale: string, currency = "PHP") => {
   return new Intl.NumberFormat(locale, { style: "currency", currency, maximumFractionDigits: 0 }).format(cents / 10 ** fractionDigits);
 };
 
-export default async function BillingPage() {
-  const { locale } = await getPreferences();
+export default async function BillingPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ plan?: string; billingPeriod?: string }>;
+}) {
+  const [{ locale }, params] = await Promise.all([getPreferences(), searchParams]);
   const context = await requireWorkspaceSection("billing");
   const prisma = getPrisma();
   const [activeEvents, plans, subscription] = await Promise.all([
@@ -50,6 +54,11 @@ export default async function BillingPage() {
     }),
   ]);
   const paddleCheckoutConfig = getPaddleCheckoutConfig();
+  const selectedPlanCode = params.plan === "STARTER" || params.plan === "PROFESSIONAL"
+    ? params.plan
+    : null;
+  const requestedBillingPeriod = params.billingPeriod === "annual" ? "annual" : "monthly";
+  const selectedPlan = plans.find((plan) => plan.code === selectedPlanCode);
   const currentPaddleBillingPeriod = getPaddleBillingPeriodFromDates(
     subscription?.billingPeriodStart,
     subscription?.billingPeriodEnd,
@@ -142,7 +151,7 @@ export default async function BillingPage() {
           {subscription?.paymentMethods.length ? subscription.paymentMethods.map((method) => (
             <div className="payment-method-row" key={method.id}><span className="payment-method-icon"><CreditCard size={16} /></span><span><strong>{method.brand ?? "Card"} ending in {method.last4 ?? "••••"}</strong><small>{method.expirationMonth && method.expirationYear ? `Expires ${method.expirationMonth}/${method.expirationYear}` : "Saved payment method"}</small></span>{method.isDefault && <span className="default-method">Default</span>}</div>
           )) : <div className="billing-empty"><CreditCard size={18} /><span>No payment method on file.</span></div>}
-          <p className="provider-note">New Paddle plans use one-time prices and require manual renewal. Existing recurring subscriptions renew automatically unless auto-renew is turned off.</p>
+          <p className="provider-note">Paid plans renew automatically each month or year. You can turn off auto-renew at any time; access continues through the current billing period.</p>
         </section>
       </div>
 
@@ -164,7 +173,7 @@ export default async function BillingPage() {
               : subscription?.plan.code === "STARTER"
                 ? "You can upgrade Starter to Max with an immediate prorated charge. Your current billing cycle stays the same, and Max access begins after Paddle confirms the update."
               : subscription?.scheduledCancellationAt
-                ? "Auto-renew is off. Your plan remains active through the renewal date; make a manual payment after it ends to keep access."
+                ? "Auto-renew is off. Your plan remains active through the renewal date; you can start a new subscription after it ends."
                 : "This existing subscription renews automatically through Paddle unless you turn off auto-renew in the billing period section above."}
           </p>
         </div>
@@ -174,19 +183,27 @@ export default async function BillingPage() {
         <div className="billing-subscription-notice" role="status">
           <ShieldCheck aria-hidden="true" size={17} />
           <p>
-            This plan was paid manually and will not renew automatically. Make another payment on or after the renewal date to continue access.
+            This plan was paid as a one-time transaction and will not renew automatically. Start a subscription after the access period ends to continue.
           </p>
         </div>
       )}
 
       <section className="app-panel plan-options-panel">
         <PlanPricingPeriod
-          initialPeriod={planPricingPeriod}
+          initialPeriod={selectedPlanCode ? requestedBillingPeriod : planPricingPeriod}
           lockPeriod={hasActivePaddleSubscription && currentPaddleBillingPeriod !== null}
           header={
-            <div className="panel-heading-row"><div><h2>Plans</h2><p>Compare plan limits and features. Paddle checkout uses its configured price IDs.</p></div></div>
+            <div className="panel-heading-row"><div><h2>Plans</h2><p>Choose monthly or annual billing. Subscriptions renew automatically unless you cancel.</p></div></div>
           }
         >
+          {selectedPlan && (
+            <div className="billing-subscription-notice" role="status">
+              <ShieldCheck aria-hidden="true" size={17} />
+              <p>
+                Selected: {selectedPlan.name}, {requestedBillingPeriod} subscription. Review the price below and choose Subscribe to continue to Paddle.
+              </p>
+            </div>
+          )}
           <div className="plan-options-grid">
             {plans.map((plan) => {
               const monthlyPriceMinor = plan.monthlyPriceCents;
@@ -213,7 +230,7 @@ export default async function BillingPage() {
 
               return (
                 <article className={`plan-option${plan.id === subscription?.planId ? " current" : ""}`} key={plan.id}>
-                  <span className="plan-option-tag">{plan.id === subscription?.planId ? "CURRENT PLAN" : plan.code}</span>
+                  <span className="plan-option-tag">{plan.id === subscription?.planId ? "CURRENT PLAN" : selectedPlanCode === plan.code ? "SELECTED PLAN" : plan.code}</span>
                   <h3>{plan.name}</h3>
                   <p>{plan.description}</p>
                   <PlanPrice
@@ -229,7 +246,7 @@ export default async function BillingPage() {
                   </ul>
                   {plan.id === subscription?.planId && manualPaddleRenewalDue ? (
                     <PlanCheckoutForm
-                      buttonLabel="Pay for next period"
+                      buttonLabel={`Start a new ${plan.name} subscription`}
                       disabled={hasPendingPaddleCheckout || !paddleCheckoutConfig}
                       disabledLabel={hasPendingPaddleCheckout ? "Checkout pending" : "Paddle checkout is not configured"}
                       planCode={plan.code}
@@ -247,6 +264,7 @@ export default async function BillingPage() {
                     <PlanCheckoutForm
                       disabled={checkoutDisabled}
                       disabledLabel={checkoutDisabledLabel}
+                      buttonLabel={`Subscribe to ${plan.name}`}
                       planCode={plan.code}
                     />
                   )}

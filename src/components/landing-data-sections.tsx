@@ -2,6 +2,7 @@ import "server-only";
 
 import { ArrowRight, Check, CreditCard, Star } from "lucide-react";
 import { LandingAuthTrigger } from "@/components/landing-auth-modal";
+import { LandingPlanCheckoutButton } from "@/components/landing-plan-checkout-button";
 import { PlanPrice, PlanPricingPeriod } from "@/components/plan-pricing-period";
 import { localizeNode, type Locale } from "@/lib/localization";
 import { getPlanFeatureLabels } from "@/lib/plan-features";
@@ -18,7 +19,7 @@ export async function LandingPricingSection({ locale }: { locale: Locale }) {
       <div className="center-heading">
         <div className="section-kicker">SIMPLE, TRANSPARENT PRICING</div>
         <h2>A plan for every <span>event program.</span></h2>
-        <p className="section-lead">Choose monthly or annual access for your team. Plans do not renew automatically; your paid features remain available until the access end date.</p>
+        <p className="section-lead">Choose a monthly or annual subscription for your team. Subscriptions renew automatically unless canceled before the next billing date.</p>
       </div>
       <PlanPricingPeriod>
         <div className="pricing-plan-grid">
@@ -26,6 +27,9 @@ export async function LandingPricingSection({ locale }: { locale: Locale }) {
             const monthlyPriceMinor = plan.monthlyPriceCents;
             const annualPriceMinor = plan.yearlyPriceCents;
             const currencyCode = "USD";
+            const paddlePlanCode = plan.code === "STARTER" || plan.code === "PROFESSIONAL"
+              ? plan.code
+              : null;
 
             return (
               <article className={`pricing-plan-card${plan.code === "PROFESSIONAL" ? " is-popular" : ""}`} key={plan.id}>
@@ -48,7 +52,9 @@ export async function LandingPricingSection({ locale }: { locale: Locale }) {
                 </ul>
                 {plan.code === "FREE"
                   ? <LandingAuthTrigger className="button button-dark pricing-cta pricing-plan-cta" mode="sign-up">Get started free <ArrowRight size={15} /></LandingAuthTrigger>
-                  : <button className="button button-dark pricing-cta pricing-plan-cta" disabled type="button">Paid plan coming soon</button>}
+                  : paddlePlanCode
+                    ? <LandingPlanCheckoutButton planCode={paddlePlanCode} planName={plan.name} />
+                    : <button className="button button-dark pricing-cta pricing-plan-cta" disabled type="button">Unavailable</button>}
               </article>
             );
           })}

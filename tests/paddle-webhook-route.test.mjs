@@ -126,6 +126,65 @@ test("paid one-time Paddle transaction activates the selected plan through the p
   }
 });
 
+test("Paddle subscription-created webhook activates the selected recurring plan", async () => {
+  const previousEnvironment = { ...process.env };
+  const transactionId = "txn_0123456789abcdefghijklmnop";
+  const subscriptionId = "sub_abcdefghijklmnopqrstuvwxyz";
+  Object.assign(process.env, {
+    PADDLE_WEBHOOK_SECRET: "webhook-secret",
+    PADDLE_PRICE_STARTER_MONTHLY: "pri_starter_recurring_monthly",
+  });
+
+  let subscriptionUpdate;
+  prisma = {
+    plan: { findUnique: async () => ({ id: "starter-plan", isActive: true }) },
+    subscription: {
+      findUnique: async () => ({
+        provider: "paddle",
+        providerSubscriptionId: null,
+        providerCheckoutId: transactionId,
+        providerEventAt: null,
+        billingPeriodEnd: null,
+      }),
+      updateMany: async (args) => {
+        subscriptionUpdate = args;
+        return { count: 1 };
+      },
+    },
+  };
+
+  try {
+    const response = await POST(makeRequest(makeEvent("subscription.created", {
+      id: subscriptionId,
+      transaction_id: transactionId,
+      customer_id: "ctm_customer",
+      status: "active",
+      custom_data: { workspaceId: "workspace-123", planCode: "STARTER", billingPeriod: "monthly" },
+      items: [{ price_id: "pri_starter_recurring_monthly" }],
+      current_billing_period: {
+        starts_at: "2026-01-01T00:00:00.000Z",
+        ends_at: "2026-02-01T00:00:00.000Z",
+      },
+      next_billed_at: "2026-02-01T00:00:00.000Z",
+    })));
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(response.body, { received: true, updated: true });
+    assert.deepEqual(subscriptionUpdate.where, {
+      workspaceId: "workspace-123",
+      providerCheckoutId: transactionId,
+      OR: [{ providerEventAt: null }, { providerEventAt: { lt: new Date("2026-01-01T00:00:00.000Z") } }],
+    });
+    assert.equal(subscriptionUpdate.data.planId, "starter-plan");
+    assert.equal(subscriptionUpdate.data.status, "ACTIVE");
+    assert.equal(subscriptionUpdate.data.providerSubscriptionId, subscriptionId);
+    assert.equal(subscriptionUpdate.data.providerCheckoutId, null);
+    assert.equal(subscriptionUpdate.data.renewalDate.toISOString(), "2026-02-01T00:00:00.000Z");
+  } finally {
+    process.env = previousEnvironment;
+  }
+});
+
 test("Paddle webhooks from unlisted IP addresses are rejected", async () => {
   const previousEnvironment = { ...process.env };
   process.env.PADDLE_WEBHOOK_SECRET = "webhook-secret";

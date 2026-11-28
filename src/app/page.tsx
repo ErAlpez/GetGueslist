@@ -422,7 +422,7 @@ function LandingPricingFallback({ locale }: { locale: Locale }) {
       <div className="center-heading">
         <div className="section-kicker">SIMPLE, TRANSPARENT PRICING</div>
         <h2>A plan for every <span>event program.</span></h2>
-        <p className="section-lead">Choose monthly or annual access for your team. Plans do not renew automatically; your paid features remain available until the access end date.</p>
+        <p className="section-lead">Choose a monthly or annual subscription for your team. Subscriptions renew automatically unless canceled before the next billing date.</p>
         <p aria-live="polite" className="section-lead" role="status">Loading plans…</p>
       </div>
     </section>

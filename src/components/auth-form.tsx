@@ -14,6 +14,7 @@ type AuthMode = "sign-in" | "sign-up" | "forgot-password" | "reset-password";
 
 type AuthFormProps = {
   mode: AuthMode;
+  callbackURL?: string;
   token?: string;
   authError?: string;
   onModeChange?: (mode: "sign-in" | "sign-up") => void;
@@ -53,6 +54,7 @@ function isInvalidOtpError(code: string | undefined, message: string) {
 
 export function AuthForm({
   mode,
+  callbackURL = "/dashboard",
   token,
   authError,
   onModeChange,
@@ -75,9 +77,12 @@ export function AuthForm({
   const isReset = mode === "reset-password";
   const isForgot = mode === "forgot-password";
   const { title, description } = headings[mode];
+  const postAuthURL = callbackURL.startsWith("/") && !callbackURL.startsWith("//")
+    ? callbackURL
+    : "/dashboard";
 
   async function signIn(email: string, password: string) {
-    const result = await authClient.signIn.email({ email, password, callbackURL: "/dashboard" });
+    const result = await authClient.signIn.email({ email, password, callbackURL: postAuthURL });
     if (result.error) {
       setMessage(t(getSignInErrorMessage(result.error.message)));
       return;
@@ -93,7 +98,7 @@ export function AuthForm({
       return;
     }
 
-    router.push("/dashboard");
+    router.push(postAuthURL);
   }
 
   async function handleOtpSubmit(event: FormEvent<HTMLFormElement>) {
@@ -120,7 +125,7 @@ export function AuthForm({
       } else {
         setOtpCode("");
         setOtpVerified(true);
-        router.push("/dashboard");
+        router.push(postAuthURL);
       }
     } catch {
       setMessage(t("Something went wrong. Please try again."));
@@ -151,7 +156,7 @@ export function AuthForm({
   function requestVerificationEmail(email: string) {
     return authClient.$fetch<{ status: boolean }>("/send-verification-email", {
       method: "POST",
-      body: { email, callbackURL: "/dashboard" },
+      body: { email, callbackURL: postAuthURL },
     });
   }
 
@@ -201,7 +206,7 @@ export function AuthForm({
           name,
           email,
           password,
-          callbackURL: "/dashboard",
+          callbackURL: postAuthURL,
         });
         if (result.error) {
           setMessage(result.error.message ?? "We couldn’t create your account.");

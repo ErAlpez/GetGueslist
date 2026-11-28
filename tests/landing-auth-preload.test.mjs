@@ -13,9 +13,11 @@ const output = ts.transpileModule(source, {
   compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
 }).outputText;
 
-function harness() {
+function harness(authenticated = false) {
   const state = [];
   let stateCursor = 0;
+  const refs = [{ current: { open: false, showModal() { this.open = true; }, close() { this.open = false; } } }, { current: null }];
+  let refCursor = 0;
   let contextValue;
   const lazyAuthForm = () => null;
   const react = {
@@ -25,7 +27,7 @@ function harness() {
       if (!(index in state)) state[index] = initial;
       return [state[index], (value) => { state[index] = value; }];
     },
-    useRef: () => ({ current: null }),
+    useRef: () => refs[refCursor++],
     useEffect: () => {},
     useContext: () => contextValue,
   };
@@ -40,7 +42,8 @@ function harness() {
   new Function("require", "module", "exports", output)(localRequire, loaded, loaded.exports);
   const renderModal = () => {
     stateCursor = 0;
-    return loaded.exports.LandingAuthModal({ children: null, authenticated: false });
+    refCursor = 0;
+    return loaded.exports.LandingAuthModal({ children: null, authenticated });
   };
 
   const initial = renderModal();
@@ -48,7 +51,12 @@ function harness() {
   return {
     lazyAuthForm,
     renderModal,
-    trigger: () => loaded.exports.LandingAuthTrigger({ children: "Sign in", className: "sign-in", mode: "sign-in" }),
+    trigger: (props = {}) => loaded.exports.LandingAuthTrigger({
+      children: "Sign in",
+      className: "sign-in",
+      mode: "sign-in",
+      ...props,
+    }),
   };
 }
 
@@ -69,4 +77,17 @@ test("hovering or focusing a sign-in trigger loads the form before opening the d
   const dialog = find(h.renderModal(), (node) => node.type === "dialog");
   assert.equal(dialog.props.open, undefined);
   assert.ok(find(dialog, (node) => node.type === h.lazyAuthForm));
+});
+
+test("paid-plan auth redirects to billing with the selected plan after sign-in or sign-up", () => {
+  const callbackURL = "/dashboard/billing?plan=STARTER&billingPeriod=annual";
+  const signedOut = harness();
+  const trigger = signedOut.trigger({ callbackURL });
+  trigger.props.onClick();
+
+  const authForm = find(signedOut.renderModal(), (node) => node.type === signedOut.lazyAuthForm);
+  assert.equal(authForm.props.callbackURL, callbackURL);
+
+  const signedIn = harness(true).trigger({ callbackURL });
+  assert.equal(signedIn.props.href, callbackURL);
 });

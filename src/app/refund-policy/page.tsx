@@ -29,9 +29,10 @@ export default async function RefundPolicyPage() {
       <section>
         <h2>2. Cancellation and access</h2>
         <p>
-          If you cancel a renewal, the cancellation applies to future renewals and does not remove access you have already
-          paid for. Paid plan features remain available until the end of the paid access period shown in your account.
-          After that period ends, access follows the plan then available to your workspace.
+          Paid plans renew automatically at the monthly or annual interval selected at checkout. To stop the next renewal,
+          turn off auto-renew in Subscription &amp; billing before the renewal date shown in your account. Cancellation
+          stops future renewals but does not remove access already paid for; paid plan features remain available until the
+          end of the current billing period. After that period ends, access follows the plan then available to your workspace.
         </p>
       </section>
 

@@ -108,10 +108,6 @@ test("reports Paddle configuration without claiming that the API was probed", as
     PADDLE_PRICE_STARTER_ANNUAL: "pri_starter_annual",
     PADDLE_PRICE_PROFESSIONAL_MONTHLY: "pri_professional_monthly",
     PADDLE_PRICE_PROFESSIONAL_ANNUAL: "pri_professional_annual",
-    PADDLE_ONE_TIME_PRICE_STARTER_MONTHLY: "pri_one_time_starter_monthly",
-    PADDLE_ONE_TIME_PRICE_STARTER_ANNUAL: "pri_one_time_starter_annual",
-    PADDLE_ONE_TIME_PRICE_PROFESSIONAL_MONTHLY: "pri_one_time_professional_monthly",
-    PADDLE_ONE_TIME_PRICE_PROFESSIONAL_ANNUAL: "pri_one_time_professional_annual",
   };
   await withEnvironment(paddleIds, async () => {
     const { collectSuperAdminHealthChecks } = loadHealth();

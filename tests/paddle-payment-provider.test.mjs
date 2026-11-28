@@ -66,7 +66,7 @@ test("PayMongo is not an available payment provider", () => {
   }
 });
 
-test("Paddle checkout uses the sandbox price and attaches trusted workspace metadata", async () => {
+test("Paddle subscription checkout uses the sandbox recurring price and trusted workspace metadata", async () => {
   const previousEnvironment = { ...process.env };
   const previousFetch = globalThis.fetch;
   Object.assign(process.env, {
@@ -75,7 +75,8 @@ test("Paddle checkout uses the sandbox price and attaches trusted workspace meta
     PADDLE_ENVIRONMENT: "sandbox",
     PADDLE_WEBHOOK_SECRET: "sandbox-webhook-secret",
     NEXT_PUBLIC_PADDLE_CLIENT_TOKEN: "test-client-token",
-    PADDLE_ONE_TIME_PRICE_STARTER_MONTHLY: "pri_starter_monthly",
+    PADDLE_PRICE_STARTER_MONTHLY: "pri_starter_monthly",
+    PADDLE_ONE_TIME_PRICE_STARTER_MONTHLY: "pri_legacy_starter_monthly",
   });
   let requestUrl = "";
   let requestOptions;
@@ -123,7 +124,7 @@ test("Paddle checkout uses the sandbox price and attaches trusted workspace meta
   }
 });
 
-test("Paddle checkout fails clearly when a plan price ID is missing", async () => {
+test("Paddle subscription checkout fails clearly when a recurring price ID is missing", async () => {
   const previousEnvironment = { ...process.env };
   Object.assign(process.env, {
     PAYMENT_PROVIDER: "paddle",
@@ -132,7 +133,7 @@ test("Paddle checkout fails clearly when a plan price ID is missing", async () =
     PADDLE_WEBHOOK_SECRET: "sandbox-webhook-secret",
     NEXT_PUBLIC_PADDLE_CLIENT_TOKEN: "test-client-token",
   });
-  delete process.env.PADDLE_ONE_TIME_PRICE_STARTER_ANNUAL;
+  delete process.env.PADDLE_PRICE_STARTER_ANNUAL;
 
   try {
     const provider = getPaymentProvider();
@@ -147,7 +148,7 @@ test("Paddle checkout fails clearly when a plan price ID is missing", async () =
         cancelUrl: "https://example.test/cancel",
         checkoutUrl: "https://example.test/paddle-checkout",
       }),
-      /Paddle one-time STARTER annual price ID is not configured/,
+      /Paddle STARTER annual price ID is not configured/,
     );
   } finally {
     process.env = previousEnvironment;
@@ -162,7 +163,7 @@ test("Paddle checkout rejects an amount where a price ID is required", async () 
     PADDLE_ENVIRONMENT: "sandbox",
     PADDLE_WEBHOOK_SECRET: "sandbox-webhook-secret",
     NEXT_PUBLIC_PADDLE_CLIENT_TOKEN: "test-client-token",
-    PADDLE_ONE_TIME_PRICE_STARTER_MONTHLY: "1.99",
+    PADDLE_PRICE_STARTER_MONTHLY: "1.99",
   });
 
   try {
@@ -190,10 +191,10 @@ test("Paddle checkout configuration exposes configured IDs and the client token"
   Object.assign(process.env, {
     NEXT_PUBLIC_PADDLE_CLIENT_TOKEN: "sandbox-client-token",
     PADDLE_ENVIRONMENT: "sandbox",
-    PADDLE_ONE_TIME_PRICE_STARTER_MONTHLY: "pri_starter_monthly",
-    PADDLE_ONE_TIME_PRICE_STARTER_ANNUAL: "pri_starter_annual",
-    PADDLE_ONE_TIME_PRICE_PROFESSIONAL_MONTHLY: "pri_professional_monthly",
-    PADDLE_ONE_TIME_PRICE_PROFESSIONAL_ANNUAL: "pri_professional_annual",
+    PADDLE_PRICE_STARTER_MONTHLY: "pri_starter_monthly",
+    PADDLE_PRICE_STARTER_ANNUAL: "pri_starter_annual",
+    PADDLE_PRICE_PROFESSIONAL_MONTHLY: "pri_professional_monthly",
+    PADDLE_PRICE_PROFESSIONAL_ANNUAL: "pri_professional_annual",
   });
 
   try {
@@ -211,6 +212,27 @@ test("Paddle checkout configuration exposes configured IDs and the client token"
         },
       },
     });
+  } finally {
+    process.env = previousEnvironment;
+  }
+});
+
+test("legacy one-time prices do not enable subscription checkout", () => {
+  const previousEnvironment = { ...process.env };
+  Object.assign(process.env, {
+    NEXT_PUBLIC_PADDLE_CLIENT_TOKEN: "live-client-token",
+    PADDLE_ONE_TIME_PRICE_STARTER_MONTHLY: "pri_starter_one_time_monthly",
+    PADDLE_ONE_TIME_PRICE_STARTER_ANNUAL: "pri_starter_one_time_annual",
+    PADDLE_ONE_TIME_PRICE_PROFESSIONAL_MONTHLY: "pri_max_one_time_monthly",
+    PADDLE_ONE_TIME_PRICE_PROFESSIONAL_ANNUAL: "pri_max_one_time_annual",
+  });
+  delete process.env.PADDLE_PRICE_STARTER_MONTHLY;
+  delete process.env.PADDLE_PRICE_STARTER_ANNUAL;
+  delete process.env.PADDLE_PRICE_PROFESSIONAL_MONTHLY;
+  delete process.env.PADDLE_PRICE_PROFESSIONAL_ANNUAL;
+
+  try {
+    assert.equal(getPaddleCheckoutConfig(), null);
   } finally {
     process.env = previousEnvironment;
   }

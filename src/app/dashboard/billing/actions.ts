@@ -222,7 +222,7 @@ export async function upgradeStarterToMaxAction(
     return { status: "error", message: "Wait for the pending Paddle checkout to finish before upgrading." };
   }
   if (subscription.scheduledCancellationAt && subscription.scheduledCancellationAt <= new Date()) {
-    return { status: "error", message: "The renewal date has arrived. Make a manual payment to continue the plan." };
+    return { status: "error", message: "The renewal date has arrived. Start a new subscription to continue the plan." };
   }
 
   const billingPeriod = getPaddleBillingPeriodFromDates(

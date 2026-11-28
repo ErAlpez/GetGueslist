@@ -251,12 +251,12 @@ export function getPaddleCheckoutConfig(): PaddleCheckoutConfig | null {
       environment: getPaddleEnvironment(),
       priceIds: {
         STARTER: {
-          monthly: getPaddleOneTimePriceId("STARTER", "monthly"),
-          annual: getPaddleOneTimePriceId("STARTER", "annual"),
+          monthly: getPaddlePriceId("STARTER", "monthly"),
+          annual: getPaddlePriceId("STARTER", "annual"),
         },
         PROFESSIONAL: {
-          monthly: getPaddleOneTimePriceId("PROFESSIONAL", "monthly"),
-          annual: getPaddleOneTimePriceId("PROFESSIONAL", "annual"),
+          monthly: getPaddlePriceId("PROFESSIONAL", "monthly"),
+          annual: getPaddlePriceId("PROFESSIONAL", "annual"),
         },
       },
     };
@@ -279,24 +279,6 @@ function getPaddlePriceId(planCode: string, billingPeriod: CheckoutRequest["bill
   if (!priceId.startsWith("pri_")) {
     throw new PaymentProviderUnavailableError(
       `The Paddle ${planCode} ${billingPeriod} setting must be a Paddle price ID beginning with "pri_", not a price amount.`,
-    );
-  }
-  return priceId;
-}
-
-function getPaddleOneTimePriceId(planCode: string, billingPeriod: CheckoutRequest["billingPeriod"]) {
-  const environmentKey = paddleOneTimePriceEnvironmentKeys[
-    planCode as keyof typeof paddleOneTimePriceEnvironmentKeys
-  ]?.[billingPeriod];
-  const priceId = environmentKey ? process.env[environmentKey]?.trim() : undefined;
-  if (!priceId) {
-    throw new PaymentProviderUnavailableError(
-      `The Paddle one-time ${planCode} ${billingPeriod} price ID is not configured.`,
-    );
-  }
-  if (!priceId.startsWith("pri_")) {
-    throw new PaymentProviderUnavailableError(
-      `The Paddle one-time ${planCode} ${billingPeriod} setting must be a Paddle price ID beginning with "pri_", not a price amount.`,
     );
   }
   return priceId;
@@ -325,7 +307,7 @@ class PaddlePaymentProvider implements PaymentProvider {
   ) {}
 
   async createCheckoutSession(input: CheckoutRequest): Promise<CheckoutSession> {
-    const priceId = getPaddleOneTimePriceId(input.planCode, input.billingPeriod);
+    const priceId = getPaddlePriceId(input.planCode, input.billingPeriod);
     const response = await fetch(`${getPaddleApiBaseUrl(this.environment)}/transactions`, {
       method: "POST",
       headers: {

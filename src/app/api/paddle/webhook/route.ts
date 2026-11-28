@@ -149,7 +149,7 @@ export async function POST(request: NextRequest) {
 
     if (details.paymentType === "one_time") {
       if (event.data.subscription_id) {
-        return NextResponse.json({ error: "A one-time Paddle payment unexpectedly created a subscription." }, { status: 400 });
+        return NextResponse.json({ error: "A legacy one-time Paddle payment unexpectedly created a subscription." }, { status: 400 });
       }
 
       const plan = await prisma.plan.findUnique({

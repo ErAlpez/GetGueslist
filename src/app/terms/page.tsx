@@ -75,8 +75,10 @@ export default async function TermsPage() {
       <section>
         <h2>7. Paid plans</h2>
         <p>
-          Paid plan access lasts for the period shown at checkout. If a renewal is canceled, access continues through the
-          paid-through date shown in your account. See the{" "}
+          Paid plans are subscriptions billed monthly or annually as selected at checkout. Each subscription renews
+          automatically at the displayed price and billing interval until canceled. You can turn off auto-renew in
+          Subscription &amp; billing; cancellation takes effect at the end of the current paid period, and access
+          continues until then. See the{" "}
           <a href="/refund-policy">Refund and Cancellation Policy</a> for details.
         </p>
       </section>

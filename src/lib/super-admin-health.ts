@@ -72,10 +72,6 @@ function checkBillingConfiguration(): SuperAdminHealthCheck {
     "PADDLE_PRICE_STARTER_ANNUAL",
     "PADDLE_PRICE_PROFESSIONAL_MONTHLY",
     "PADDLE_PRICE_PROFESSIONAL_ANNUAL",
-    "PADDLE_ONE_TIME_PRICE_STARTER_MONTHLY",
-    "PADDLE_ONE_TIME_PRICE_STARTER_ANNUAL",
-    "PADDLE_ONE_TIME_PRICE_PROFESSIONAL_MONTHLY",
-    "PADDLE_ONE_TIME_PRICE_PROFESSIONAL_ANNUAL",
   ];
   const checkoutConfigured = Boolean(process.env.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN?.trim())
     && priceKeys.every((key) => process.env[key]?.trim().startsWith("pri_"));

@@ -17,7 +17,7 @@ const AuthForm = dynamic(
 );
 
 type AuthMode = "sign-in" | "sign-up";
-type OpenAuthModal = (mode: AuthMode) => void;
+type OpenAuthModal = (mode: AuthMode, callbackURL?: string) => void;
 type LandingAuthContextValue = {
   authenticated: boolean;
   openModal: OpenAuthModal;
@@ -42,6 +42,7 @@ export function LandingAuthModal({
   showDemoAccount = false,
 }: LandingAuthModalProps) {
   const [mode, setMode] = useState<AuthMode>(initialMode);
+  const [callbackURL, setCallbackURL] = useState("/dashboard");
   const [isSwitchingMode, setIsSwitchingMode] = useState(false);
   const [hasOpened, setHasOpened] = useState(openInitially && !authenticated);
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -103,11 +104,12 @@ export function LandingAuthModal({
     setIsSwitchingMode(false);
   }
 
-  function openModal(nextMode: AuthMode) {
+  function openModal(nextMode: AuthMode, nextCallbackURL = "/dashboard") {
     if (authenticated) return;
     cancelModeChange();
     preloadForm();
     setMode(nextMode);
+    setCallbackURL(nextCallbackURL);
 
     const dialog = dialogRef.current;
     if (!dialog) {
@@ -163,6 +165,7 @@ export function LandingAuthModal({
               <div className={`landing-auth-experience${isSwitchingMode ? " is-switching-mode" : ""}`}>
                 <AuthForm
                   key={mode}
+                  callbackURL={callbackURL}
                   mode={mode}
                   onModeChange={handleModeChange}
                   showDemoAccount={showDemoAccount}
@@ -179,24 +182,30 @@ export function LandingAuthModal({
 type LandingAuthTriggerProps = {
   children: ReactNode;
   className: string;
+  callbackURL?: string;
   mode: AuthMode;
 };
 
-export function LandingAuthTrigger({ children, className, mode }: LandingAuthTriggerProps) {
+export function LandingAuthTrigger({
+  children,
+  className,
+  callbackURL = "/dashboard",
+  mode,
+}: LandingAuthTriggerProps) {
   const authContext = useContext(OpenAuthModalContext);
   if (!authContext) {
     throw new Error("LandingAuthTrigger must be rendered inside LandingAuthModal.");
   }
 
   if (authContext.authenticated) {
-    return <Link className={className} href="/dashboard">{children}</Link>;
+    return <Link className={className} href={callbackURL}>{children}</Link>;
   }
 
   return (
     <button
       aria-haspopup="dialog"
       className={className}
-      onClick={() => authContext.openModal(mode)}
+      onClick={() => authContext.openModal(mode, callbackURL)}
       onFocus={authContext.preloadForm}
       onPointerEnter={authContext.preloadForm}
       type="button"
