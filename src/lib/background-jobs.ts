@@ -147,41 +147,6 @@ export async function enqueueAttendeeExport(
   return job;
 }
 
-export async function enqueuePaddleCheckoutCancellation(
-  workspaceId: string,
-  createdById: string,
-  transactionId: string,
-) {
-  const worker = getBackgroundWorkerConfig();
-  const parsed = paddleCheckoutCancellationPayloadSchema.safeParse({ transactionId });
-  if (!parsed.success) throw new Error("The Paddle checkout transaction ID is invalid.");
-
-  const prisma = getPrisma();
-  const existingJob = await prisma.backgroundJob.findFirst({
-    where: {
-      workspaceId,
-      createdById,
-      type: BackgroundJobType.PADDLE_CHECKOUT_CANCELLATION,
-      status: { in: [BackgroundJobStatus.PENDING, BackgroundJobStatus.PROCESSING] },
-      payload: { path: ["transactionId"], equals: transactionId },
-    },
-    select: { id: true },
-  });
-  if (existingJob) return existingJob;
-
-  const job = await prisma.backgroundJob.create({
-    data: {
-      workspaceId,
-      createdById,
-      type: BackgroundJobType.PADDLE_CHECKOUT_CANCELLATION,
-      payload: parsed.data,
-    },
-    select: { id: true },
-  });
-  scheduleBackgroundJobWorker(worker);
-  return job;
-}
-
 export async function getBackgroundJobView(id: string, workspaceId: string, createdById: string) {
   const job = await getPrisma().backgroundJob.findFirst({
     where: { id, workspaceId, createdById },

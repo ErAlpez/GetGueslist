@@ -46,16 +46,7 @@ function loadWorker({ cancel } = {}) {
   const prisma = {
     backgroundJob: {
       count: async () => 0,
-      findFirst: async ({ where } = {}) => {
-        if (where?.type === types.PADDLE_CHECKOUT_CANCELLATION) {
-          return job.status === statuses.PENDING
-            && job.workspaceId === where.workspaceId
-            && job.createdById === where.createdById
-            ? { id: job.id }
-            : null;
-        }
-        return job.status === statuses.PENDING ? job : null;
-      },
+      findFirst: async () => job.status === statuses.PENDING ? job : null,
       findMany: async () => [],
       findUnique: async () => job,
       update: async ({ data }) => Object.assign(job, data),
@@ -65,7 +56,6 @@ function loadWorker({ cancel } = {}) {
         Object.assign(job, data);
         return { count: 1 };
       },
-      create: async () => ({ id: "new-job" }),
     },
     subscription: {
       findUnique: async () => subscription,
@@ -119,32 +109,11 @@ function loadWorker({ cancel } = {}) {
   new Function("require", "module", "exports", output)(localRequire, loaded, loaded.exports);
   return {
     worker: loaded.exports.runBackgroundJobWorker,
-    enqueue: loaded.exports.enqueuePaddleCheckoutCancellation,
     job,
     subscription,
     revalidated,
   };
 }
-
-test("reuses the active cancellation job for the same pending transaction", async (context) => {
-  const previous = {
-    cronSecret: process.env.CRON_SECRET,
-    appUrl: process.env.NEXT_PUBLIC_APP_URL,
-  };
-  context.after(() => {
-    if (previous.cronSecret === undefined) delete process.env.CRON_SECRET;
-    else process.env.CRON_SECRET = previous.cronSecret;
-    if (previous.appUrl === undefined) delete process.env.NEXT_PUBLIC_APP_URL;
-    else process.env.NEXT_PUBLIC_APP_URL = previous.appUrl;
-  });
-  process.env.CRON_SECRET = "test-worker-secret-that-is-long-enough";
-  process.env.NEXT_PUBLIC_APP_URL = "https://app.example";
-
-  const { enqueue } = loadWorker();
-  const result = await enqueue("workspace-1", "user-1", transactionId);
-
-  assert.deepEqual(result, { id: "job-1" });
-});
 
 test("keeps the checkout pending until the background Paddle cancellation succeeds", async () => {
   let markStarted;
