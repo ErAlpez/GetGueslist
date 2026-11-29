@@ -18,6 +18,7 @@ import { formatCurrencyMinorUnits } from "@/lib/currency-format";
 import { AnimatedMetric } from "@/components/animated-metric";
 import { PlanCheckoutForm } from "./plan-checkout-form";
 import { PaddlePlanUpgradeForm } from "./paddle-plan-upgrade-form";
+import { PaddlePendingCheckoutControl } from "./paddle-pending-checkout-control";
 import { PaddleSubscriptionRenewalControl } from "./paddle-subscription-renewal-control";
 import "./billing.css";
 
@@ -279,6 +280,7 @@ export default async function BillingPage({
                 ) : (
                   <p>The checkout link is unavailable. Please contact support for help.</p>
                 )}
+                <PaddlePendingCheckoutControl />
               </div>
             </div>
           )}

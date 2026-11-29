@@ -107,6 +107,43 @@ export function getPaddleApiBaseUrl(environment = getPaddleEnvironment()) {
     : "https://api.paddle.com";
 }
 
+export async function cancelPaddleCheckoutTransaction(transactionId: string) {
+  const apiKey = process.env.PADDLE_API_KEY?.trim();
+  if (!apiKey) {
+    throw new PaymentProviderUnavailableError("Paddle checkout cancellation requires a server-side API key.");
+  }
+  if (!/^txn_[a-z\d]{26}$/i.test(transactionId)) {
+    throw new Error("The stored Paddle checkout transaction ID is invalid.");
+  }
+
+  const response = await fetch(
+    `${getPaddleApiBaseUrl()}/transactions/${encodeURIComponent(transactionId)}`,
+    {
+      method: "PATCH",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({ status: "canceled" }),
+    },
+  );
+  const body = await response.json() as {
+    data?: {
+      id?: string;
+      status?: string;
+    };
+    error?: { detail?: string };
+  };
+
+  if (!response.ok) {
+    throw new Error(body.error?.detail ?? "Paddle could not cancel the pending checkout.");
+  }
+  if (body.data?.id !== transactionId || body.data.status !== "canceled") {
+    throw new Error("Paddle did not confirm the pending checkout cancellation.");
+  }
+}
+
 export async function schedulePaddleSubscriptionCancellation(subscriptionId: string) {
   const apiKey = process.env.PADDLE_API_KEY?.trim();
   if (!apiKey) {

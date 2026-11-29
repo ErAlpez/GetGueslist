@@ -248,6 +248,69 @@
   text-decoration: underline;
 }
 
+.app-shell .billing-page .billing-pending-checkout-control {
+  margin-top: 12px;
+}
+
+.app-shell .billing-page .billing-pending-checkout-cancel,
+.app-shell .billing-page .billing-pending-checkout-confirm,
+.app-shell .billing-page .billing-pending-checkout-keep {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--billing-border);
+  border-radius: 9px;
+  font-size: 12px !important;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.app-shell .billing-page .billing-pending-checkout-cancel,
+.app-shell .billing-page .billing-pending-checkout-confirm {
+  border-color: #e6c9c4;
+  color: #a64e43;
+  background: #fff8f6;
+}
+
+.app-shell .billing-page .billing-pending-checkout-cancel:hover,
+.app-shell .billing-page .billing-pending-checkout-confirm:hover {
+  background: #fff0ed;
+}
+
+.app-shell .billing-page .billing-pending-checkout-confirmation > p,
+.app-shell .billing-page .billing-pending-checkout-error {
+  margin: 0;
+  font-size: 12px !important;
+  line-height: 1.6;
+}
+
+.app-shell .billing-page .billing-pending-checkout-confirmation > p {
+  color: var(--billing-muted);
+}
+
+.app-shell .billing-page .billing-pending-checkout-error {
+  margin-bottom: 8px;
+  color: #a64e43;
+}
+
+.app-shell .billing-page .billing-pending-checkout-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 10px;
+}
+
+.app-shell .billing-page .billing-pending-checkout-keep {
+  color: var(--billing-text);
+  background: var(--billing-surface);
+}
+
+.app-shell .billing-page .billing-pending-checkout-cancel:disabled,
+.app-shell .billing-page .billing-pending-checkout-confirm:disabled,
+.app-shell .billing-page .billing-pending-checkout-keep:disabled {
+  cursor: wait;
+  opacity: .65;
+}
+
 .app-shell .billing-page .billing-renewal-control {
   margin-top: 20px;
   padding-top: 16px;
@@ -645,6 +708,24 @@ html[data-theme="dark"] .app-shell .billing-page .billing-renewal-enable {
 }
 
 html[data-theme="dark"] .app-shell .billing-page .billing-renewal-keep {
+  border-color: var(--billing-border);
+  color: var(--billing-text);
+  background: var(--billing-surface);
+}
+
+html[data-theme="dark"] .app-shell .billing-page .billing-pending-checkout-cancel,
+html[data-theme="dark"] .app-shell .billing-page .billing-pending-checkout-confirm {
+  border-color: #75453f;
+  color: #f0a69a;
+  background: #3a2826;
+}
+
+html[data-theme="dark"] .app-shell .billing-page .billing-pending-checkout-cancel:hover,
+html[data-theme="dark"] .app-shell .billing-page .billing-pending-checkout-confirm:hover {
+  background: #49302d;
+}
+
+html[data-theme="dark"] .app-shell .billing-page .billing-pending-checkout-keep {
   border-color: var(--billing-border);
   color: var(--billing-text);
   background: var(--billing-surface);

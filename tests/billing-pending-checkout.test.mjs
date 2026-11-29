@@ -43,6 +43,9 @@ async function renderBilling(subscription) {
     "@/components/animated-metric": { AnimatedMetric: ({ value }) => value },
     "./plan-checkout-form": { PlanCheckoutForm: () => null },
     "./paddle-plan-upgrade-form": { PaddlePlanUpgradeForm: () => null },
+    "./paddle-pending-checkout-control": {
+      PaddlePendingCheckoutControl: () => React.createElement("button", null, "Cancel pending checkout"),
+    },
     "./paddle-subscription-renewal-control": { PaddleSubscriptionRenewalControl: () => null },
     "./billing.css": {},
   };
@@ -58,7 +61,9 @@ test("pending Paddle checkout can be resumed below the plans", async () => {
   assert.match(html, /This checkout is still pending/);
   assert.match(html, /If you have already paid, wait for Paddle/);
   assert.match(html, new RegExp(`href="/paddle-checkout\\?transaction_id=${transactionId}"[^>]*>Resume pending checkout`));
+  assert.match(html, /Cancel pending checkout/);
   assert.ok(html.indexOf("Resume pending checkout") > html.indexOf("plan-options-grid"));
+  assert.ok(html.indexOf("Cancel pending checkout") > html.indexOf("plan-options-grid"));
 });
 
 test("checkout link is not shown for other providers, cleared checkouts, or invalid transaction IDs", async () => {

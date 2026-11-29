@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getPrisma } from "@/lib/prisma";
 import {
+  cancelPaddleCheckoutTransaction,
   getPaymentProvider,
   getPaymentProviderName,
   getPaddleBillingPeriodFromDates,
@@ -109,6 +110,77 @@ export async function startPlanCheckoutAction(formData: FormData) {
   });
 
   redirect(session.redirectUrl);
+}
+
+export async function cancelPendingPaddleCheckoutAction(
+  _previousState: PaddleRenewalActionState,
+  formData: FormData,
+): Promise<PaddleRenewalActionState> {
+  if (formData.get("confirmPendingCheckoutCancellation") !== "yes") {
+    return { status: "error", message: "Confirm that you want to cancel the pending checkout." };
+  }
+
+  const context = await requireWorkspacePermission("billing.manage");
+  const prisma = getPrisma();
+  const subscription = await prisma.subscription.findUnique({
+    where: { workspaceId: context.workspace.id },
+    select: {
+      id: true,
+      provider: true,
+      providerCheckoutId: true,
+    },
+  });
+  if (!subscription || subscription.provider !== "paddle" || !subscription.providerCheckoutId) {
+    return { status: "error", message: "No pending Paddle checkout is available to cancel." };
+  }
+
+  const transactionId = subscription.providerCheckoutId;
+  if (!/^txn_[a-z\d]{26}$/i.test(transactionId)) {
+    return { status: "error", message: "The pending checkout ID is invalid. Please contact support." };
+  }
+
+  try {
+    await cancelPaddleCheckoutTransaction(transactionId);
+  } catch (error) {
+    return {
+      status: "error",
+      message: error instanceof Error ? error.message : "Paddle could not cancel the pending checkout.",
+    };
+  }
+
+  let updated;
+  try {
+    updated = await prisma.subscription.updateMany({
+      where: {
+        id: subscription.id,
+        workspaceId: context.workspace.id,
+        provider: "paddle",
+        providerCheckoutId: transactionId,
+      },
+      data: { providerCheckoutId: null },
+    });
+  } catch (error) {
+    console.error("Paddle canceled the pending checkout, but the local subscription record could not be updated.", error);
+    revalidatePath("/dashboard/billing");
+    return {
+      status: "error",
+      message: "Paddle canceled the checkout, but billing could not refresh. Reload billing before choosing another plan.",
+    };
+  }
+
+  if (updated.count !== 1) {
+    revalidatePath("/dashboard/billing");
+    return {
+      status: "error",
+      message: "The checkout changed while cancellation was processing. Refresh billing before choosing a plan.",
+    };
+  }
+
+  revalidatePath("/dashboard/billing");
+  return {
+    status: "success",
+    message: "Pending checkout canceled. You can now choose a different plan.",
+  };
 }
 
 export async function disablePaddleSubscriptionRenewalAction(
