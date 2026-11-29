@@ -238,6 +238,16 @@
   line-height: 1.6;
 }
 
+.app-shell .billing-page .billing-pending-checkout-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
 .app-shell .billing-page .billing-renewal-control {
   margin-top: 20px;
   padding-top: 16px;

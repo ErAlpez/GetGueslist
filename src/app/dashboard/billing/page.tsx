@@ -92,6 +92,10 @@ export default async function BillingPage({
     && subscription.plan.code !== "FREE");
   const hasPendingPaddleCheckout = subscription?.provider === "paddle"
     && Boolean(subscription.providerCheckoutId);
+  const pendingCheckoutId = hasPendingPaddleCheckout
+    && /^txn_[a-z\d]{26}$/i.test(subscription.providerCheckoutId ?? "")
+    ? subscription.providerCheckoutId
+    : null;
   const canUpgradeStarterToMax = Boolean(
     hasActivePaddleSubscription &&
     subscription?.plan.code === "STARTER" &&
@@ -154,15 +158,6 @@ export default async function BillingPage({
           <p className="provider-note">Paid plans renew automatically each month or year. You can turn off auto-renew at any time; access continues through the current billing period.</p>
         </section>
       </div>
-
-      {hasPendingPaddleCheckout && (
-        <div className="billing-subscription-notice" role="status">
-          <ShieldCheck aria-hidden="true" size={17} />
-          <p>
-            Paddle updates your plan automatically through a secure webhook; no manual confirmation is needed. This checkout is still pending, so don’t retry until the notification reaches this app.
-          </p>
-        </div>
-      )}
 
       {hasActivePaddleSubscription && (
         <div className="billing-subscription-notice" role="status">
@@ -272,6 +267,21 @@ export default async function BillingPage({
               );
             })}
           </div>
+          {hasPendingPaddleCheckout && (
+            <div className="billing-subscription-notice" role="status">
+              <ShieldCheck aria-hidden="true" size={17} />
+              <div>
+                <p>This checkout is still pending. If you have already paid, wait for Paddle to confirm your subscription before trying again.</p>
+                {pendingCheckoutId ? (
+                  <Link className="billing-pending-checkout-link" href={`/paddle-checkout?transaction_id=${encodeURIComponent(pendingCheckoutId)}`} prefetch={false}>
+                    Resume pending checkout <ArrowRight aria-hidden="true" size={13} />
+                  </Link>
+                ) : (
+                  <p>The checkout link is unavailable. Please contact support for help.</p>
+                )}
+              </div>
+            </div>
+          )}
         </PlanPricingPeriod>
       </section>
 
