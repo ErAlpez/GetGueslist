@@ -6,7 +6,24 @@ import Script from "next/script";
 import { ArrowLeft, CheckCircle2, CircleAlert, LoaderCircle, ShieldCheck } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
 import { initializePaddle } from "@/lib/paddle-js-client";
+import type { MouseEvent } from "react";
 import "./paddle-checkout-autostart.css";
+
+function navigateToFreshBillingPage(event: MouseEvent<HTMLAnchorElement>) {
+  if (
+    event.defaultPrevented ||
+    event.button !== 0 ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.shiftKey ||
+    event.altKey
+  ) {
+    return;
+  }
+
+  event.preventDefault();
+  window.location.assign(event.currentTarget.href);
+}
 
 export function PaddleCheckoutAutostart({
   clientToken,
@@ -38,7 +55,7 @@ export function PaddleCheckoutAutostart({
             <p className="paddle-checkout-eyebrow">PADDLE CHECKOUT</p>
             <h1 className="paddle-checkout-title">Checkout unavailable</h1>
             <p className="paddle-checkout-description">Paddle checkout is not configured or this checkout link is invalid.</p>
-            <Link className="paddle-checkout-return" href="/dashboard/billing"><ArrowLeft aria-hidden="true" size={16} /> Return to billing</Link>
+            <Link className="paddle-checkout-return" href="/dashboard/billing" onClick={navigateToFreshBillingPage} prefetch={false}><ArrowLeft aria-hidden="true" size={16} /> Return to billing</Link>
           </section>
           <p className="paddle-checkout-footer"><ShieldCheck aria-hidden="true" size={15} /> Secure checkout powered by Paddle</p>
         </div>
@@ -91,7 +108,7 @@ export function PaddleCheckoutAutostart({
             {status === "success" ? "Payment received" : status === "error" ? "Checkout unavailable" : "Secure checkout"}
           </h1>
           <p className="paddle-checkout-description">{message}</p>
-          <Link className="paddle-checkout-return" href="/dashboard/billing"><ArrowLeft aria-hidden="true" size={16} /> Return to billing</Link>
+          <Link className="paddle-checkout-return" href="/dashboard/billing" onClick={navigateToFreshBillingPage} prefetch={false}><ArrowLeft aria-hidden="true" size={16} /> Return to billing</Link>
         </section>
         <p className="paddle-checkout-footer"><ShieldCheck aria-hidden="true" size={15} /> Secure checkout powered by Paddle</p>
       </div>

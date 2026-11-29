@@ -48,4 +48,5 @@ test("cancels the specified Paddle transaction using the configured environment"
   assert.equal(request.options.method, "PATCH");
   assert.equal(request.options.headers.Authorization, "Bearer test-api-key");
   assert.deepEqual(JSON.parse(request.options.body), { status: "canceled" });
+  assert.ok(request.options.signal instanceof AbortSignal);
 });

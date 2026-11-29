@@ -10,6 +10,7 @@ import { exclusiveDateEnd, parseDateParam } from "@/lib/date-range";
 import { attendeeCategories } from "@/lib/attendee-categories";
 import { createTicketToken, hashTicketToken } from "@/lib/tickets";
 import { getPrisma } from "@/lib/prisma";
+import { cancelPaddleCheckoutTransaction } from "@/lib/payment-provider";
 import { getBackgroundJobBatchEnd } from "@/lib/background-job-batches";
 import { uploadSupabaseObject, deleteSupabaseObject, downloadSupabaseObject } from "@/lib/supabase-storage";
 
@@ -44,6 +45,10 @@ const exportPayloadSchema = z.object({
   from: z.string().optional(),
   to: z.string().optional(),
   canViewTicketStatus: z.boolean(),
+});
+
+const paddleCheckoutCancellationPayloadSchema = z.object({
+  transactionId: z.string().regex(/^txn_[a-z\d]{26}$/i),
 });
 
 const jobStatusSchema = z.enum(["PENDING", "PROCESSING", "COMPLETED", "FAILED"]);
@@ -142,6 +147,41 @@ export async function enqueueAttendeeExport(
   return job;
 }
 
+export async function enqueuePaddleCheckoutCancellation(
+  workspaceId: string,
+  createdById: string,
+  transactionId: string,
+) {
+  const worker = getBackgroundWorkerConfig();
+  const parsed = paddleCheckoutCancellationPayloadSchema.safeParse({ transactionId });
+  if (!parsed.success) throw new Error("The Paddle checkout transaction ID is invalid.");
+
+  const prisma = getPrisma();
+  const existingJob = await prisma.backgroundJob.findFirst({
+    where: {
+      workspaceId,
+      createdById,
+      type: BackgroundJobType.PADDLE_CHECKOUT_CANCELLATION,
+      status: { in: [BackgroundJobStatus.PENDING, BackgroundJobStatus.PROCESSING] },
+      payload: { path: ["transactionId"], equals: transactionId },
+    },
+    select: { id: true },
+  });
+  if (existingJob) return existingJob;
+
+  const job = await prisma.backgroundJob.create({
+    data: {
+      workspaceId,
+      createdById,
+      type: BackgroundJobType.PADDLE_CHECKOUT_CANCELLATION,
+      payload: parsed.data,
+    },
+    select: { id: true },
+  });
+  scheduleBackgroundJobWorker(worker);
+  return job;
+}
+
 export async function getBackgroundJobView(id: string, workspaceId: string, createdById: string) {
   const job = await getPrisma().backgroundJob.findFirst({
     where: { id, workspaceId, createdById },
@@ -196,6 +236,9 @@ export async function runBackgroundJobWorker() {
           break;
         case BackgroundJobType.ATTENDEE_EXPORT:
           await processAttendeeExport(job);
+          break;
+        case BackgroundJobType.PADDLE_CHECKOUT_CANCELLATION:
+          await processPaddleCheckoutCancellation(job);
           break;
         default:
           throw new Error("This background job type is not supported.");
@@ -571,6 +614,58 @@ async function processAttendeeExport(job: NonNullable<Awaited<ReturnType<typeof 
       completedAt: new Date(),
     },
   });
+}
+
+async function processPaddleCheckoutCancellation(job: NonNullable<Awaited<ReturnType<typeof claimNextJob>>>) {
+  const payload = paddleCheckoutCancellationPayloadSchema.parse(job.payload);
+  const prisma = getPrisma();
+  const subscription = await prisma.subscription.findUnique({
+    where: { workspaceId: job.workspaceId },
+    select: { id: true, provider: true, providerCheckoutId: true },
+  });
+  if (
+    !subscription ||
+    subscription.provider !== "paddle" ||
+    subscription.providerCheckoutId !== payload.transactionId
+  ) {
+    throw new BackgroundJobError("The pending checkout changed before cancellation could be processed. Refresh billing and try again.");
+  }
+
+  try {
+    await cancelPaddleCheckoutTransaction(payload.transactionId);
+  } catch (error) {
+    console.error("Paddle checkout transaction cancellation failed.", error);
+    throw new BackgroundJobError("Paddle could not cancel the pending checkout. It may have completed; refresh billing and try again.");
+  }
+
+  await prisma.$transaction(async (transaction) => {
+    const updated = await transaction.subscription.updateMany({
+      where: {
+        id: subscription.id,
+        workspaceId: job.workspaceId,
+        provider: "paddle",
+        providerCheckoutId: payload.transactionId,
+      },
+      data: { providerCheckoutId: null },
+    });
+    if (updated.count !== 1) {
+      throw new BackgroundJobError("Paddle canceled the checkout, but billing changed before it could be refreshed. Reload billing before choosing another plan.");
+    }
+
+    await transaction.backgroundJob.update({
+      where: { id: job.id },
+      data: {
+        status: BackgroundJobStatus.COMPLETED,
+        payload: Prisma.JsonNull,
+        result: { canceled: true },
+        error: null,
+        progress: 100,
+        lockedAt: null,
+        completedAt: new Date(),
+      },
+    });
+  });
+  revalidatePath("/dashboard/billing");
 }
 
 async function buildAttendeeCsv(workspaceId: string, filters: z.infer<typeof exportPayloadSchema>) {

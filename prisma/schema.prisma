@@ -103,6 +103,7 @@ enum BackgroundJobType {
   GUEST_CSV_IMPORT
   EVENT_INVITATIONS
   ATTENDEE_EXPORT
+  PADDLE_CHECKOUT_CANCELLATION
 }
 
 enum BackgroundJobStatus {

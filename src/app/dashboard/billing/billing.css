@@ -277,7 +277,8 @@
 }
 
 .app-shell .billing-page .billing-pending-checkout-confirmation > p,
-.app-shell .billing-page .billing-pending-checkout-error {
+.app-shell .billing-page .billing-pending-checkout-error,
+.app-shell .billing-page .billing-pending-checkout-progress {
   margin: 0;
   font-size: 12px !important;
   line-height: 1.6;
@@ -290,6 +291,11 @@
 .app-shell .billing-page .billing-pending-checkout-error {
   margin-bottom: 8px;
   color: #a64e43;
+}
+
+.app-shell .billing-page .billing-pending-checkout-progress {
+  margin-bottom: 8px;
+  color: var(--billing-muted);
 }
 
 .app-shell .billing-page .billing-pending-checkout-actions {

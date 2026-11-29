@@ -126,6 +126,7 @@ export async function cancelPaddleCheckoutTransaction(transactionId: string) {
         Authorization: `Bearer ${apiKey}`,
       },
       body: JSON.stringify({ status: "canceled" }),
+      signal: AbortSignal.timeout(15_000),
     },
   );
   const body = await response.json() as {
