@@ -162,7 +162,6 @@ export async function cancelPendingPaddleCheckoutAction(
     });
   } catch (error) {
     console.error("Paddle canceled the pending checkout, but the local subscription record could not be updated.", error);
-    revalidatePath("/dashboard/billing");
     return {
       status: "error",
       message: "Paddle canceled the checkout, but billing could not sync. Retry cancellation or contact support before starting another checkout.",
@@ -170,14 +169,12 @@ export async function cancelPendingPaddleCheckoutAction(
   }
 
   if (updated.count !== 1) {
-    revalidatePath("/dashboard/billing");
     return {
       status: "error",
       message: "The checkout changed while cancellation was processing. Refresh billing before choosing a plan.",
     };
   }
 
-  revalidatePath("/dashboard/billing");
   return {
     status: "success",
     message: "Pending checkout canceled. You can now choose a different plan.",

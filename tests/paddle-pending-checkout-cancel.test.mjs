@@ -78,7 +78,7 @@ test("cancels the Paddle transaction before clearing the workspace's pending che
     },
     data: { providerCheckoutId: null },
   }]);
-  assert.deepEqual(calls.revalidations, ["/dashboard/billing"]);
+  assert.deepEqual(calls.revalidations, []);
 });
 
 test("keeps the checkout pending when Paddle cancellation fails", async () => {

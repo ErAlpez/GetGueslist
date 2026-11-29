@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useActionToastFeedback } from "@/components/toast-provider";
 import {
   cancelPendingPaddleCheckoutAction,
@@ -11,12 +12,25 @@ const initialState: PaddleRenewalActionState = { status: "idle" };
 
 export function PaddlePendingCheckoutControl() {
   const [state, action, pending] = useActionState(cancelPendingPaddleCheckoutAction, initialState);
+  const router = useRouter();
+  const refreshAfterAction = useRef(false);
   useActionToastFeedback(pending, state, {
     loading: "Canceling pending checkout...",
     success: "Pending checkout canceled. You can now choose a different plan.",
     error: "Paddle could not cancel the pending checkout.",
   });
   const [confirming, setConfirming] = useState(false);
+
+  useEffect(() => {
+    if (pending) {
+      refreshAfterAction.current = true;
+      return;
+    }
+    if (!refreshAfterAction.current) return;
+
+    refreshAfterAction.current = false;
+    router.refresh();
+  }, [pending, router]);
 
   return (
     <div aria-busy={pending} className="billing-pending-checkout-control">
