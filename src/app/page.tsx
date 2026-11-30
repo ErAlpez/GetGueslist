@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { BrandMark } from "@/components/brand-mark";
 import {
   ArrowDownRight,
@@ -29,7 +30,6 @@ import {
 import { LandingFrameHeader } from "@/components/landing-frame-header";
 import { LandingSections } from "@/components/landing-sections";
 import { LandingAuthModal, LandingAuthTrigger } from "@/components/landing-auth-modal";
-import { StatisticCircle } from "@/components/statistic-circle";
 import {
   LandingPricingSection,
   LandingReviewsSection,
@@ -337,8 +337,8 @@ export default async function Home({
       <section className="analytics-band" id="reports">
         <div className="analytics-copy"><div className="section-kicker">SEE THE SHAPE OF YOUR EVENT</div><h2>Make the next one<br /><span>even more you.</span></h2><p>Understand registrations and attendance with straightforward reporting, not another complicated spreadsheet.</p></div>
         <figure className="analytics-card landing-report-preview" role="img" aria-label="Reports and analytics dashboard">
-          <img className="landing-report-preview-light" src="/landing/reports-light.png" alt="" />
-          <img className="landing-report-preview-dark" src="/landing/reports-dark.png" alt="" />
+          <Image className="landing-report-preview-light" src="/landing/reports-light.png" alt="" height={768} sizes="(max-width: 760px) 100vw, 50vw" width={1377} />
+          <Image className="landing-report-preview-dark" src="/landing/reports-dark.png" alt="" height={768} sizes="(max-width: 760px) 100vw, 50vw" width={1377} />
         </figure>
       </section>
 
