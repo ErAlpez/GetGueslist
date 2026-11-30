@@ -336,49 +336,10 @@ export default async function Home({
 
       <section className="analytics-band" id="reports">
         <div className="analytics-copy"><div className="section-kicker">SEE THE SHAPE OF YOUR EVENT</div><h2>Make the next one<br /><span>even more you.</span></h2><p>Understand registrations and attendance with straightforward reporting, not another complicated spreadsheet.</p></div>
-        <div className="analytics-card landing-report-preview" role="img" aria-label="Sample Reports and analytics dashboard for Gather and Grow">
-          <div className="landing-report-header">
-            <div><span className="landing-report-eyebrow">INSIGHTS</span><h3>Reports &amp; analytics</h3></div>
-            <span className="landing-report-export"><ArrowDownRight aria-hidden="true" size={12} /> Export CSV</span>
-          </div>
-          <div className="landing-report-filters">
-            <span className="landing-report-filter"><CalendarDays aria-hidden="true" size={12} /> Gather &amp; Grow</span>
-            <span className="landing-report-filter"><Clock3 aria-hidden="true" size={12} /> Last 7 days</span>
-            <span className="landing-report-sample-label">SAMPLE</span>
-          </div>
-          <div className="landing-report-stats">
-            <div className="landing-report-stat stat-total-attendees"><span>Total registrations</span><StatisticCircle locale={locale} value={128} total={128} /><small>Across this event</small></div>
-            <div className="landing-report-stat stat-checked-in"><span>Checked in</span><StatisticCircle locale={locale} value={84} total={128} /><small>Guests arrived</small></div>
-            <div className="landing-report-stat stat-not-checked-in"><span>Not checked in</span><StatisticCircle locale={locale} value={44} total={128} /><small>Awaiting arrival</small></div>
-            <div className="landing-report-stat stat-attendance-rate"><span>Attendance rate</span><StatisticCircle locale={locale} value={66} total={100} percentage /><small>Of registrations</small></div>
-          </div>
-          <div className="landing-report-grid">
-            <div className="landing-report-panel">
-              <div className="landing-report-panel-heading"><div><h4>Registration trend</h4><p>Daily registrations</p></div><BarChart3 aria-hidden="true" size={13} /></div>
-              <div className="landing-report-chart" aria-hidden="true">
-                <div><span>14</span><i style={{ height: "50%" }} /><small>Mon</small></div>
-                <div><span>12</span><i style={{ height: "43%" }} /><small>Tue</small></div>
-                <div><span>19</span><i style={{ height: "68%" }} /><small>Wed</small></div>
-                <div><span>23</span><i style={{ height: "82%" }} /><small>Thu</small></div>
-                <div><span>17</span><i style={{ height: "61%" }} /><small>Fri</small></div>
-                <div><span>28</span><i style={{ height: "100%" }} /><small>Sat</small></div>
-                <div><span>15</span><i style={{ height: "54%" }} /><small>Sun</small></div>
-              </div>
-            </div>
-            <div className="landing-report-panel landing-report-attendance">
-              <div className="landing-report-panel-heading"><div><h4>Attendance</h4><p>Check-in progress</p></div></div>
-              <strong>66%</strong>
-              <p>84 of 128 registrations checked in</p>
-              <div className="landing-report-progress"><span /></div>
-              <div className="landing-report-legend"><span>Checked in <b>84</b></span><span>Not checked in <b>44</b></span></div>
-            </div>
-          </div>
-          <div className="landing-report-activity">
-            <div className="landing-report-panel-heading"><div><h4>Recent attendance activity</h4><p>Latest check-ins</p></div><ArrowUpRight aria-hidden="true" size={12} /></div>
-            <div className="landing-report-activity-row"><CheckCircle2 aria-hidden="true" size={14} /><span><strong>Guest checked in</strong><small>Gather &amp; Grow</small></span><time>10:42 AM</time></div>
-            <div className="landing-report-activity-row"><CheckCircle2 aria-hidden="true" size={14} /><span><strong>Guest checked in</strong><small>Gather &amp; Grow</small></span><time>10:38 AM</time></div>
-          </div>
-        </div>
+        <figure className="analytics-card landing-report-preview" role="img" aria-label="Reports and analytics dashboard">
+          <img className="landing-report-preview-light" src="/landing/reports-light.png" alt="" />
+          <img className="landing-report-preview-dark" src="/landing/reports-dark.png" alt="" />
+        </figure>
       </section>
 
       <Suspense fallback={<LandingPricingFallback locale={locale} />}>
