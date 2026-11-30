@@ -492,12 +492,8 @@ html[data-theme="dark"] .landing-page .section-kicker {
 .landing-page .feature-card,
 .landing-page .step-card {
   min-height: 0;
-  padding: 18px;
+  padding: 30px;
   transition: all .3s ease-in-out !important;
-}
-
-.landing-page .step-card {
-  padding: 50px;
 }
 
 .landing-page .step-number {
@@ -2010,7 +2006,7 @@ html[data-theme="dark"] .landing-page .footer-bottom {
   }
 
   .landing-page .feature-card {
-    padding: 12px;
+    padding: 30px;
   }
 
   .landing-page .feature-card h3 {
@@ -3411,7 +3407,7 @@ html[data-theme="dark"] .landing-page .landing-report-preview-dark {
   min-width: 0;
   min-height: 205px;
   justify-content: flex-start;
-  padding: 22px;
+  padding: 30px;
   border: 1px solid var(--showcase-border);
   border-radius: 12px;
   background: rgba(255, 255, 255, .53);

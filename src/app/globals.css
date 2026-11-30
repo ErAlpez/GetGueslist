@@ -136,7 +136,7 @@ button, a, summary { -webkit-tap-highlight-color: transparent; }
 .feature-card:hover { transform: translateY(-3px); box-shadow: 0 12px 28px rgba(39, 68, 51, .06); }
 .feature-icon { display: grid; width: 37px; height: 37px; place-items: center; border-radius: 9px; }
 .feature-icon.mint { color: #397d67; background: #eaf4ed; }.feature-icon.lavender { color: #8274a4; background: #f0edf7; }.feature-icon.peach { color: #ad7c55; background: #f8eee5; }.feature-icon.blue { color: #5f83a0; background: #edf3f7; }
-.feature-card h3 { margin: 17px 0 7px; color: #33423b; font-size: 16px; font-weight: 650; letter-spacing: -.2px; }
+.feature-card h3 { margin: 20px 0 7px; color: #33423b; font-size: 16px; font-weight: 650; letter-spacing: -.2px; }
 .feature-card p { min-height: 51px; margin: 0; color: #818d86; font-size: 10.5px; line-height: 1.75; }
 .text-link { display: inline-flex; align-items: center; gap: 6px; margin-top: 16px; color: #39816a; font-size: 10.5px; font-weight: 650; }
 .text-link svg { transition: transform .2s; }.text-link:hover svg { transform: translateX(3px); }
