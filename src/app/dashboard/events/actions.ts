@@ -287,7 +287,7 @@ export async function createEventAction(
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
   if (!event) return { error: "Your plan’s active event limit has been reached. Upgrade your plan to publish another event." };
-  redirect(`/dashboard/events/${event.id}`);
+  redirect(`/dashboard/events/${event.slug}`);
 }
 
 export async function updateEventAction(
@@ -388,10 +388,10 @@ export async function updateEventAction(
   });
 
   if (!updated) return { error: "This event has changed. Reload the page before saving your changes." };
-  for (const path of ["/dashboard", "/dashboard/events", "/dashboard/attendees", "/dashboard/tickets", "/dashboard/check-in", "/dashboard/reports", `/dashboard/events/${event.id}`, `/register/${event.id}`]) {
+  for (const path of ["/dashboard", "/dashboard/events", "/dashboard/attendees", "/dashboard/tickets", "/dashboard/check-in", "/dashboard/reports", `/dashboard/events/${event.slug}`, `/register/${event.id}`]) {
     revalidatePath(path);
   }
-  redirect(`/dashboard/events/${event.id}?updated=1`);
+  redirect(`/dashboard/events/${event.slug}?updated=1`);
 }
 
 async function getEventActionContext() {

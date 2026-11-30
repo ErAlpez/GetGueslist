@@ -8813,9 +8813,14 @@ input[type="reset"],
   padding: 10px 16px;
   color: #fff;
   background: #8d5b22;
-  font-size: 13px;
+  font-size: 12px;
   line-height: 1.45;
   text-align: center;
+}
+.pwa-offline-banner a {
+    font-size: 12px !important;
+    font-weight: 600;
+    text-decoration: underline;
 }
 
 .analytics-consent-banner {

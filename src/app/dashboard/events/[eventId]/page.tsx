@@ -51,47 +51,47 @@ type EventDetailPageProps = {
 };
 
 export default async function EventDetailPage({ params, searchParams }: EventDetailPageProps) {
-  const { locale } = await getPreferences();
-  const { eventId } = await params;
-  const context = await requireWorkspaceSection("events");
+  const [{ locale }, { eventId }, context, notices] = await Promise.all([
+    getPreferences(),
+    params,
+    requireWorkspaceSection("events"),
+    searchParams,
+  ]);
   const canManage = workspaceRoleHasPermission(context.membership.role, "events.manage");
   const canUseEventLifecycle = workspaceHasFeature(context.subscription, "event_lifecycle");
   const canUseAutomatedFollowups =
     ["ACTIVE", "TRIALING"].includes(context.subscription?.status ?? "") &&
     workspaceHasFeature(context.subscription, "automated_followups");
-  const [event, notices] = await Promise.all([
-    getPrisma().event.findFirst({
-      where: {
-        workspaceId: context.workspace.id,
-        archivedAt: null,
-        OR: [{ id: eventId }, { slug: eventId }],
+  const event = await getPrisma().event.findFirst({
+    where: {
+      workspaceId: context.workspace.id,
+      archivedAt: null,
+      OR: [{ id: eventId }, { slug: eventId }],
+    },
+    include: {
+      settings: true,
+      modules: { orderBy: { key: "asc" } },
+      checkpoints: { orderBy: { sortOrder: "asc" } },
+      attachments: {
+        select: { id: true, fileName: true, contentType: true, size: true, createdAt: true },
+        orderBy: { createdAt: "desc" },
       },
-      include: {
-        settings: true,
-        modules: { orderBy: { key: "asc" } },
-        checkpoints: { orderBy: { sortOrder: "asc" } },
-        attachments: {
-          select: { id: true, fileName: true, contentType: true, size: true, createdAt: true },
-          orderBy: { createdAt: "desc" },
-        },
-        registrationForm: {
-          include: {
-            questions: {
-              orderBy: { position: "asc" },
-              include: { _count: { select: { answers: true } } },
-            },
-          },
-        },
-        _count: {
-          select: {
-            registrations: true,
-            attendanceLogs: { where: { action: "CHECK_IN" } },
+      registrationForm: {
+        include: {
+          questions: {
+            orderBy: { position: "asc" },
+            include: { _count: { select: { answers: true } } },
           },
         },
       },
-    }),
-    searchParams,
-  ]);
+      _count: {
+        select: {
+          registrations: true,
+          attendanceLogs: { where: { action: "CHECK_IN" } },
+        },
+      },
+    },
+  });
   if (!event) notFound();
   if (eventId !== event.slug) {
     const query = new URLSearchParams();

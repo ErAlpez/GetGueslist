@@ -46,6 +46,7 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
     where,
     select: {
       id: true,
+      slug: true,
       name: true,
       category: true,
       format: true,
@@ -95,7 +96,7 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
                 <thead><tr><th>Event</th><th>Date & time</th><th>Venue</th><th>Guests</th><th>Status</th><th><span className="sr-only">Open event</span></th></tr></thead>
                 <tbody>{events.map((event) => (
                   <tr key={event.id}>
-                    <td><Link className="table-event-name" href={`/dashboard/events/${event.id}`}>{event.name}</Link><span className="table-event-sub">{event.category} · {event.format.toLowerCase()}</span></td>
+                    <td><Link className="table-event-name" href={`/dashboard/events/${event.slug}`}>{event.name}</Link><span className="table-event-sub">{event.category} · {event.format.toLowerCase()}</span></td>
                     <td>
                       <div className="table-event-date-range">
                         <div><strong><span>Starts</span>:</strong><span>{formatEventDateTime(event.startsAt, event.timezone)}</span></div>
@@ -105,7 +106,7 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
                     <td>{event.venue || (event.format === "VIRTUAL" ? "Online" : "Not set")}</td>
                     <td><AnimatedMetric locale={locale} value={event._count.registrations} />{event.capacity ? <span className="table-capacity"> / {event.capacity}</span> : null}</td>
                     <td><span className={`status-pill status-${event.status.toLowerCase().replaceAll("_", "-")}`}>{event.status.toLowerCase().replaceAll("_", " ")}</span></td>
-                    <td><Link aria-label={`View ${event.name}`} className="table-row-action" href={`/dashboard/events/${event.id}`}><ArrowRight size={14} /></Link></td>
+                    <td><Link aria-label={`View ${event.name}`} className="table-row-action" href={`/dashboard/events/${event.slug}`}><ArrowRight size={14} /></Link></td>
                   </tr>
                 ))}</tbody>
               </table>

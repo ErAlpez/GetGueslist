@@ -27,6 +27,7 @@ const eventAttachment = loadTypeScript("src/lib/event-attachment.ts");
 const workspaceRoles = loadTypeScript("src/lib/workspace-roles.ts");
 const event = {
   id: "event-1",
+  slug: "community-founders-breakfast",
   workspaceId: "workspace-1",
   archivedAt: null,
   updatedAt: new Date("2026-10-01T00:00:00.000Z"),
@@ -66,7 +67,7 @@ function createHarness({ role = "ADMIN", workspaceId = "workspace-1", updateCoun
   const transaction = {
     event: {
       updateMany: async (args) => { calls.updates.push(args); return { count: updateCount }; },
-      create: async (args) => { calls.creates.push(args); return { id: event.id }; },
+      create: async (args) => { calls.creates.push(args); return { id: event.id, slug: event.slug }; },
     },
     automatedEmailDelivery: {
       updateMany: async (args) => { calls.deliveryUpdates.push(args); return { count: 0 }; },
@@ -117,7 +118,7 @@ function createHarness({ role = "ADMIN", workspaceId = "workspace-1", updateCoun
 
 test("editing preserves exact unchanged timestamps, identity, and records", async () => {
   const { calls, update } = createHarness();
-  await assert.rejects(update(), (error) => error.url === "/dashboard/events/event-1?updated=1");
+  await assert.rejects(update(), (error) => error.url === `/dashboard/events/${event.slug}?updated=1`);
   assert.deepEqual(calls.lookups[0].where, { id: event.id, workspaceId: event.workspaceId, archivedAt: null });
   const { where, data } = calls.updates[0];
   assert.equal(where.updatedAt.toISOString(), event.updatedAt.toISOString());
@@ -146,7 +147,7 @@ test("changing timezone uses full local days in the new timezone", async () => {
 test("creates a same-day event and deadline through the end of a DST transition day", async () => {
   const { calls, create } = createHarness();
   const day = "2026-03-08";
-  await assert.rejects(create(formData({ startsAt: day, endsAt: day, registrationDeadline: day })), (error) => error.url === "/dashboard/events/event-1");
+  await assert.rejects(create(formData({ startsAt: day, endsAt: day, registrationDeadline: day })), (error) => error.url === `/dashboard/events/${event.slug}`);
   const created = calls.creates[0].data;
   assert.equal(created.startsAt.toISOString(), "2026-03-08T05:00:00.000Z");
   assert.equal(created.endsAt.toISOString(), "2026-03-09T03:59:59.999Z");

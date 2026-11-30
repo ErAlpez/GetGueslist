@@ -255,7 +255,7 @@ test("summarizes rolling 24-hour availability, incidents, latency, and hourly tr
         checks: [
           { service: "database", status: "healthy", label: "Healthy", detail: "", latencyMs: 20 },
           { service: "resend", status: "healthy", label: "API reachable", detail: "", latencyMs: 40 },
-          { service: "billing", status: "not-configured", label: "Not connected", detail: "", latencyMs: null },
+          { service: "billing", status: "unknown", label: "Configured · API not probed", detail: "", latencyMs: null },
         ],
       },
     ];
@@ -273,6 +273,11 @@ test("summarizes rolling 24-hour availability, incidents, latency, and hourly tr
     assert.equal(dashboard.hourlyAvailability[23].availabilityPercent, 75);
     assert.equal(dashboard.services.find((service) => service.id === "resend").availabilityPercent, 50);
     assert.equal(dashboard.services.find((service) => service.id === "resend").averageLatencyMs, 35);
+    const billing = dashboard.services.find((service) => service.id === "billing");
+    assert.equal(billing.label, "Configured · API not probed");
+    assert.equal(billing.sampleCount, 0);
+    assert.equal(billing.availabilityPercent, null);
+    assert.equal(billing.averageLatencyMs, null);
   });
 });
 

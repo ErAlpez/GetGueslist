@@ -356,7 +356,7 @@ export async function getSuperAdminHealthDashboard(
       detail: latest?.detail ?? "No check was recorded for this service in the last 24 hours.",
       lastCheckedAt: latest?.checkedAt ?? null,
       ...summarizeChecks(serviceSamples),
-      sampleCount: serviceSamples.length,
+      sampleCount: serviceSamples.filter(({ status }) => status === "healthy" || status === "attention").length,
     };
   });
 
