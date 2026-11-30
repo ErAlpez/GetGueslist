@@ -28,11 +28,15 @@ export function ProfilePictureForm({
   const [pending, setPending] = useState(false);
   const [imageData, setImageData] = useState("");
   const [clientError, setClientError] = useState("");
+  const [imageBeforeSubmit, setImageBeforeSubmit] = useState(image);
   const requestId = useRef(0);
   const previewObjectUrl = useRef<string | null>(null);
   const [submittedImageData, setSubmittedImageData] = useState("");
-  const visibleImageData = state.success && submittedImageData === imageData ? "" : imageData;
-  const preview = visibleImageData || (state.success === "Profile photo removed." ? null : image);
+  const isSavedImage = state.success && submittedImageData === imageData;
+  const visibleImageData = isSavedImage ? "" : imageData;
+  const preview = isSavedImage && image === imageBeforeSubmit
+    ? imageData
+    : visibleImageData || (state.success === "Profile photo removed." ? null : image);
 
   async function saveProfilePicture(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -44,6 +48,7 @@ export function ProfilePictureForm({
     formData.set("_operation", "profile-picture");
 
     setSubmittedImageData(String(formData.get("imageData") ?? ""));
+    setImageBeforeSubmit(image);
     setState({});
     setPending(true);
     const result = await submitSettingsMutation(
