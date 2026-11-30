@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { Suspense } from "react";
 import {
   ArrowRight,
   ClipboardList,
@@ -49,6 +50,52 @@ type EventDetailPageProps = {
     checkpointError?: string;
   }>;
 };
+
+async function EventFeedbackList({
+  eventId,
+  locale,
+  timeZone,
+}: {
+  eventId: string;
+  locale: string;
+  timeZone: string;
+}) {
+  const eventFeedback = await getPrisma().eventFeedback.findMany({
+    where: { eventId },
+    select: {
+      id: true,
+      rating: true,
+      message: true,
+      submittedAt: true,
+      registration: {
+        select: { attendee: { select: { firstName: true, lastName: true } } },
+      },
+    },
+    orderBy: { submittedAt: "desc" },
+    take: 50,
+  });
+
+  if (eventFeedback.length === 0) {
+    return <p className="event-feedback-empty">Guest responses will appear here after the event.</p>;
+  }
+
+  return (
+    <div className="event-feedback-list">
+      {eventFeedback.map((item) => (
+        <article className="event-feedback-item" key={item.id}>
+          <div className="event-feedback-item-heading">
+            <strong>{item.registration.attendee.firstName} {item.registration.attendee.lastName}</strong>
+            <span>{item.rating} / 5</span>
+          </div>
+          {item.message && <p>{item.message}</p>}
+          <time dateTime={item.submittedAt.toISOString()}>
+            {new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone }).format(item.submittedAt)}
+          </time>
+        </article>
+      ))}
+    </div>
+  );
+}
 
 export default async function EventDetailPage({ params, searchParams }: EventDetailPageProps) {
   const [{ locale }, { eventId }, context, notices] = await Promise.all([
@@ -104,18 +151,6 @@ export default async function EventDetailPage({ params, searchParams }: EventDet
   }
 
   const checkedInCount = event._count.attendanceLogs;
-  const eventFeedback = canManage && canUseAutomatedFollowups
-    ? await getPrisma().eventFeedback.findMany({
-        where: { eventId: event.id },
-        include: {
-          registration: {
-            select: { attendee: { select: { firstName: true, lastName: true } } },
-          },
-        },
-        orderBy: { submittedAt: "desc" },
-        take: 50,
-      })
-    : [];
   const statusLabel = event.status.toLowerCase().replaceAll("_", " ");
   const eventDates = formatEventDateRange(event.startsAt, event.endsAt, event.timezone, locale);
   const canShareRegistration =
@@ -239,24 +274,9 @@ export default async function EventDetailPage({ params, searchParams }: EventDet
                   <p>Starter and higher plans send a QR ticket reminder 24 hours before start and ask checked-in guests for feedback two hours after the event.</p>
                 </div>
               </div>
-              {eventFeedback.length === 0 ? (
-                <p className="event-feedback-empty">Guest responses will appear here after the event.</p>
-              ) : (
-                <div className="event-feedback-list">
-                  {eventFeedback.map((item) => (
-                    <article className="event-feedback-item" key={item.id}>
-                      <div className="event-feedback-item-heading">
-                        <strong>{item.registration.attendee.firstName} {item.registration.attendee.lastName}</strong>
-                        <span>{item.rating} / 5</span>
-                      </div>
-                      {item.message && <p>{item.message}</p>}
-                      <time dateTime={item.submittedAt.toISOString()}>
-                        {new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone: event.timezone }).format(item.submittedAt)}
-                      </time>
-                    </article>
-                  ))}
-                </div>
-              )}
+              <Suspense fallback={<p aria-live="polite" className="event-feedback-empty">Loading guest feedback…</p>}>
+                <EventFeedbackList eventId={event.id} locale={locale} timeZone={event.timezone} />
+              </Suspense>
             </>
           ) : (
             <>

@@ -689,6 +689,7 @@ model AttendanceLog {
   @@index([workspaceId, eventId, createdAt])
   @@index([registrationId, createdAt])
   @@index([workspaceId, action, createdAt, registrationId], map: "AttendanceLog_workspace_action_created_registration_idx")
+  @@index([eventId, action])
 }
 
 model EventCheckpoint {
@@ -807,6 +808,7 @@ model RegistrationAnswer {
   question       RegistrationQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
 
   @@unique([registrationId, questionId])
+  @@index([questionId])
 }
 
 model ActivityLog {
