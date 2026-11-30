@@ -6,6 +6,7 @@ import { workspaceRoleHasPermission } from "@/lib/workspace-roles";
 import { getPreferences } from "@/lib/preferences";
 import { localizeNode } from "@/lib/localization";
 import { AnimatedMetric } from "@/components/animated-metric";
+import { EventOpenLink } from "@/components/event-open-link";
 
 type EventsPageProps = {
   searchParams: Promise<{ q?: string; page?: string }>;
@@ -106,7 +107,7 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
                     <td>{event.venue || (event.format === "VIRTUAL" ? "Online" : "Not set")}</td>
                     <td><AnimatedMetric locale={locale} value={event._count.registrations} />{event.capacity ? <span className="table-capacity"> / {event.capacity}</span> : null}</td>
                     <td><span className={`status-pill status-${event.status.toLowerCase().replaceAll("_", "-")}`}>{event.status.toLowerCase().replaceAll("_", " ")}</span></td>
-                    <td><Link aria-label={`View ${event.name}`} className="table-row-action" href={`/dashboard/events/${event.slug}`}><ArrowRight size={14} /></Link></td>
+                    <td><EventOpenLink eventName={event.name} href={`/dashboard/events/${event.slug}`} /></td>
                   </tr>
                 ))}</tbody>
               </table>
