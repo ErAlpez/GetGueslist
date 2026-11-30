@@ -5,7 +5,7 @@ import { AlertCircle, CheckCircle2, LoaderCircle, X } from "lucide-react";
 import { usePreferences } from "@/components/preferences-provider";
 
 type ToastKind = "loading" | "success" | "error";
-type ToastItem = { id: string; kind: ToastKind; message: string };
+type ToastItem = { id: string; kind: ToastKind; message: string; leaving?: boolean };
 type ActionToastMessages = { loading: string; success: string; error: string };
 
 let toastItems: ToastItem[] = [];
@@ -13,6 +13,7 @@ let nextToastId = 0;
 const listeners = new Set<() => void>();
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
 const emptyToasts: ToastItem[] = [];
+const toastExitDurationMs = 180;
 
 function subscribeToToasts(listener: () => void) {
   listeners.add(listener);
@@ -35,31 +36,47 @@ export function showToast(
   options: { deduplicate?: boolean } = {},
 ) {
   if (kind === "loading" && options.deduplicate !== false) {
-    const existing = toastItems.find((toast) => toast.kind === kind && toast.message === message);
+    const existing = toastItems.find((toast) => !toast.leaving && toast.kind === kind && toast.message === message);
     if (existing) return existing.id;
   }
 
   const id = `toast-${++nextToastId}`;
-  toastItems = [...toastItems, { id, kind, message }].slice(-4);
-  publishToasts();
+  toastItems = [...toastItems, { id, kind, message }];
+  if (toastItems.length > 4) dismissToast(toastItems[0].id);
+  else publishToasts();
   scheduleToastDismiss(id, kind === "loading" ? 60_000 : 4_000);
   return id;
 }
 
 export function updateToast(id: string, message: string, kind: ToastKind) {
+  const timer = timers.get(id);
+  if (timer !== undefined) clearTimeout(timer);
   toastItems = toastItems.some((toast) => toast.id === id)
-    ? toastItems.map((toast) => toast.id === id ? { ...toast, message, kind } : toast)
-    : [...toastItems, { id, message, kind }].slice(-4);
-  publishToasts();
+    ? toastItems.map((toast) => toast.id === id ? { ...toast, message, kind, leaving: false } : toast)
+    : [...toastItems, { id, message, kind }];
+  if (toastItems.length > 4) dismissToast(toastItems[0].id);
+  else publishToasts();
   scheduleToastDismiss(id, kind === "loading" ? 60_000 : 4_000);
 }
 
 export function dismissToast(id: string) {
+  const toast = toastItems.find((item) => item.id === id);
   const timer = timers.get(id);
+  if (!toast) {
+    if (timer !== undefined) clearTimeout(timer);
+    timers.delete(id);
+    return;
+  }
+  if (toast.leaving) return;
   if (timer !== undefined) clearTimeout(timer);
-  timers.delete(id);
-  toastItems = toastItems.filter((toast) => toast.id !== id);
+
+  toastItems = toastItems.map((item) => item.id === id ? { ...item, leaving: true } : item);
   publishToasts();
+  timers.set(id, setTimeout(() => {
+    timers.delete(id);
+    toastItems = toastItems.filter((item) => item.id !== id);
+    publishToasts();
+  }, toastExitDurationMs));
 }
 
 export function showPageErrorToast(message: string) {
@@ -133,7 +150,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <ToastInteractionObserver />
       <div aria-label={t("Notifications")} className="toast-stack">
         {toasts.map((toast) => (
-          <div className={`app-toast app-toast-${toast.kind}`} key={toast.id} role={toast.kind === "error" ? "alert" : "status"}>
+        <div className={`app-toast app-toast-${toast.kind}${toast.leaving ? " app-toast-leaving" : ""}`} key={toast.id} role={toast.kind === "error" ? "alert" : "status"}>
             <span aria-hidden="true" className="app-toast-icon">
               {toast.kind === "loading" ? <LoaderCircle className="app-toast-spinner" size={17} /> : null}
               {toast.kind === "success" ? <CheckCircle2 size={17} /> : null}

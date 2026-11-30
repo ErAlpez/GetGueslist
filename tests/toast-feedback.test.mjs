@@ -80,7 +80,7 @@ test("controls with their own toast are skipped by the generic observer", () => 
   assert.equal(loaded.exports.shouldObserveGlobalToast({ closest: () => null }), true);
 });
 
-test("unchanged actions dismiss their loading toast without showing success", () => {
+test("unchanged actions animate away their loading toast without showing success", async () => {
   hookCursor = 0;
   loaded.exports.useActionToastFeedback(true, {}, messages);
   const loadingTree = loaded.exports.ToastProvider({ children: null });
@@ -88,6 +88,10 @@ test("unchanged actions dismiss their loading toast without showing success", ()
 
   hookCursor = 0;
   loaded.exports.useActionToastFeedback(false, { unchanged: true }, messages);
+  const leavingTree = loaded.exports.ToastProvider({ children: null });
+  assert.ok(find(leavingTree, (node) => node.props?.className?.includes("app-toast-leaving")));
+
+  await new Promise((resolve) => setTimeout(resolve, 200));
   const settledTree = loaded.exports.ToastProvider({ children: null });
-  assert.equal(find(settledTree, (node) => node.props?.className?.startsWith("app-toast-")), undefined);
+  assert.equal(find(settledTree, (node) => node.props?.className === "app-toast app-toast-loading"), undefined);
 });
