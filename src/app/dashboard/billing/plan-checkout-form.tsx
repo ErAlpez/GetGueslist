@@ -18,7 +18,7 @@ export function PlanCheckoutForm({
   const billingPeriod = useBillingPeriod();
 
   return (
-    <form action={startPlanCheckoutAction}>
+    <form action={startPlanCheckoutAction} data-dashboard-action="billing-checkout" data-loading-message="Opening secure checkout..." data-toast-managed>
       <input type="hidden" name="planCode" value={planCode} />
       <input type="hidden" name="billingPeriod" value={billingPeriod} />
       <button className="plan-upgrade-button" disabled={disabled} type="submit">

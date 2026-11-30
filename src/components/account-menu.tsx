@@ -180,7 +180,7 @@ export function AccountMenu({
             <div className="account-workspaces">
               <span className="account-workspace-label">Workspaces</span>
               {workspaces.map((workspace) => (
-                <form action={switchWorkspaceAction} key={workspace.id}>
+                <form action={switchWorkspaceAction} data-dashboard-action="workspace-switch" data-loading-message="Switching workspace..." data-toast-managed key={workspace.id}>
                   <input name="workspaceId" type="hidden" value={workspace.id} />
                   <button
                     className={`account-workspace-button${workspace.active ? " active" : ""}`}
@@ -198,7 +198,7 @@ export function AccountMenu({
             <div aria-orientation="horizontal" className="account-popover-divider" role="separator" />
           )}
           {demoRole && (
-            <form action={switchDemoRoleAction} className="account-demo-control" onSubmit={() => setOpen(false)}>
+            <form action={switchDemoRoleAction} className="account-demo-control" data-dashboard-action="demo-role" data-loading-message="Updating demo role..." data-toast-managed onSubmit={() => setOpen(false)}>
               <label htmlFor={demoRoleId}>Demo role</label>
               <div className="account-demo-control-fields">
                 <select
@@ -220,7 +220,7 @@ export function AccountMenu({
           )}
           {demoPlanCode && (
             <>
-              <form action={switchDemoPlanAction} className="account-demo-control" onSubmit={() => setOpen(false)}>
+              <form action={switchDemoPlanAction} className="account-demo-control" data-dashboard-action="demo-plan" data-loading-message="Updating demo plan..." data-toast-managed onSubmit={() => setOpen(false)}>
                 <label htmlFor={demoPlanId}>Demo plan</label>
                 <div className="account-demo-control-fields">
                   <select defaultValue={demoPlanCode} id={demoPlanId} name="planCode">

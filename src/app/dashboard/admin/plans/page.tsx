@@ -342,14 +342,14 @@ export default async function SuperAdminPlansPage({ searchParams }: PageProps) {
                     {review.publicationConsent ? "Public display consent given" : "Private feedback only"}
                   </span>
                   {review.status !== "APPROVED" && review.rating === 5 && review.publicationConsent && (
-                    <form action={moderatePlatformReviewAction}>
+                    <form action={moderatePlatformReviewAction} data-dashboard-action="plan-review-moderate" data-loading-message="Publishing review..." data-toast-managed>
                       <input name="reviewId" type="hidden" value={review.id} />
                       <input name="status" type="hidden" value="APPROVED" />
                       <button className="button button-dark" type="submit">Approve &amp; publish</button>
                     </form>
                   )}
                   {review.status !== "HIDDEN" && (
-                    <form action={moderatePlatformReviewAction}>
+                    <form action={moderatePlatformReviewAction} data-dashboard-action="plan-review-moderate" data-loading-message="Updating review..." data-toast-managed>
                       <input name="reviewId" type="hidden" value={review.id} />
                       <input name="status" type="hidden" value="HIDDEN" />
                       <button className="button button-light" type="submit">Hide</button>

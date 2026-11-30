@@ -8,7 +8,8 @@ import {
   Mail,
   ShieldAlert,
 } from "lucide-react";
-import { refreshSystemHealthAction } from "@/app/dashboard/admin/plans/health-actions";
+import { postDashboardMutation } from "@/components/dashboard-mutation-request";
+import { showToast, updateToast } from "@/components/toast-provider";
 import type { SuperAdminHealthDashboard, SuperAdminHealthServiceId } from "@/lib/super-admin-health";
 import type { Locale } from "@/lib/localization";
 
@@ -20,6 +21,95 @@ const systemHealthIcons: Record<SuperAdminHealthServiceId, typeof Database> = {
   "file-storage": HardDrive,
   "rate-limiting": ShieldAlert,
 };
+
+type SerializedHealthDashboard = Omit<SuperAdminHealthDashboard, "lastCheckedAt" | "services" | "hourlyAvailability"> & {
+  lastCheckedAt: string | null;
+  services: Array<Omit<SuperAdminHealthDashboard["services"][number], "lastCheckedAt"> & { lastCheckedAt: string | null }>;
+  hourlyAvailability: Array<Omit<SuperAdminHealthDashboard["hourlyAvailability"][number], "startedAt"> & { startedAt: string }>;
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function isNullableNumber(value: unknown): value is number | null {
+  return value === null || typeof value === "number";
+}
+
+function isHealthService(value: unknown): value is SerializedHealthDashboard["services"][number] {
+  if (!isRecord(value)) return false;
+  const validId = value.id === "database" || value.id === "billing" || value.id === "resend"
+    || value.id === "file-storage" || value.id === "rate-limiting";
+  const validStatus = value.status === "healthy" || value.status === "attention"
+    || value.status === "not-configured" || value.status === "unknown";
+  return validId && validStatus
+    && typeof value.name === "string"
+    && typeof value.provider === "string"
+    && typeof value.label === "string"
+    && typeof value.detail === "string"
+    && (typeof value.lastCheckedAt === "string" || value.lastCheckedAt === null)
+    && typeof value.observedChecks === "number"
+    && typeof value.failedChecks === "number"
+    && isNullableNumber(value.availabilityPercent)
+    && isNullableNumber(value.averageLatencyMs)
+    && typeof value.sampleCount === "number";
+}
+
+function isHourlyAvailability(value: unknown): value is SerializedHealthDashboard["hourlyAvailability"][number] {
+  return isRecord(value)
+    && typeof value.startedAt === "string"
+    && typeof value.observedChecks === "number"
+    && typeof value.failedChecks === "number"
+    && isNullableNumber(value.availabilityPercent)
+    && isNullableNumber(value.averageLatencyMs);
+}
+
+function isSerializedHealthDashboard(value: unknown): value is SerializedHealthDashboard {
+  return isRecord(value)
+    && typeof value.observedChecks === "number"
+    && typeof value.failedChecks === "number"
+    && isNullableNumber(value.availabilityPercent)
+    && isNullableNumber(value.averageLatencyMs)
+    && typeof value.runCount === "number"
+    && (typeof value.lastCheckedAt === "string" || value.lastCheckedAt === null)
+    && Array.isArray(value.services)
+    && value.services.every(isHealthService)
+    && Array.isArray(value.hourlyAvailability)
+    && value.hourlyAvailability.every(isHourlyAvailability);
+}
+
+function parseDate(value: string | null) {
+  if (value === null) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) throw new Error("The health check returned an invalid timestamp.");
+  return date;
+}
+
+function parseRequiredDate(value: string) {
+  const date = parseDate(value);
+  if (!date) throw new Error("The health check returned an invalid timestamp.");
+  return date;
+}
+
+function readHealthDashboard(payload: unknown): SuperAdminHealthDashboard {
+  if (!isRecord(payload) || !("result" in payload) || !isRecord(payload.result)) {
+    throw new Error("The health check returned an invalid response.");
+  }
+  const serialized = payload.result;
+  if (!isSerializedHealthDashboard(serialized)) throw new Error("The health check returned an invalid response.");
+  return {
+    ...serialized,
+    lastCheckedAt: parseDate(serialized.lastCheckedAt),
+    services: serialized.services.map((service) => ({
+      ...service,
+      lastCheckedAt: parseDate(service.lastCheckedAt),
+    })),
+    hourlyAvailability: serialized.hourlyAvailability.map((hour) => ({
+      ...hour,
+      startedAt: parseRequiredDate(hour.startedAt),
+    })),
+  };
+}
 
 export function SuperAdminHealthPanel({
   initialDashboard,
@@ -55,10 +145,14 @@ export function SuperAdminHealthPanel({
     lastRefreshStartedAtRef.current = now;
     setIsRunning(true);
     setError(null);
+    const toastId = manual ? showToast("Checking system health...", "loading", { deduplicate: false }) : null;
     try {
-      setDashboard(await refreshSystemHealthAction());
+      const payload = await postDashboardMutation("health-refresh");
+      setDashboard(readHealthDashboard(payload));
+      if (toastId) updateToast(toastId, "System health refreshed.", "success");
     } catch {
       setError("Live check failed. Showing the most recently saved results.");
+      if (toastId) updateToast(toastId, "System health check failed.", "error");
     } finally {
       runningRef.current = false;
       setIsRunning(false);

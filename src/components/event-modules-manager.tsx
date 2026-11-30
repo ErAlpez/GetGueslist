@@ -6,10 +6,10 @@ import { updateToast, useActionToastFeedback } from "@/components/toast-provider
 import { Check, LoaderCircle, Mail, Nfc, Settings2, Utensils, CalendarClock, UserCheck } from "lucide-react";
 import { beginBackgroundJobToast, watchBackgroundJob } from "@/components/background-job-toast";
 import {
-  sendEventInvitationsAction,
   updateEventModuleAction,
   type EventModuleState,
 } from "@/app/dashboard/events/actions";
+import { postDashboardMutation } from "@/components/dashboard-mutation-request";
 import { EventDateTime } from "@/components/event-date-time";
 
 const initialState: EventModuleState = {};
@@ -165,13 +165,22 @@ function ModuleCard({
             const formData = new FormData(event.currentTarget);
             startSending(async () => {
               try {
-                const queued = await sendEventInvitationsAction(initialState, formData);
-                if (queued.error) {
+                const response = await postDashboardMutation("event-invitations", formData);
+                if (typeof response !== "object" || response === null || !("result" in response)) {
+                  throw new Error("The invitation response was invalid.");
+                }
+                const queued = response.result;
+                if (typeof queued !== "object" || queued === null) {
+                  throw new Error("The invitation response was invalid.");
+                }
+                if ("error" in queued && typeof queued.error === "string") {
                   updateToast(toastId, queued.error, "error");
                   setInvitationError(queued.error);
                   return;
                 }
-                if (!queued.jobId) throw new Error("Could not queue event invitations.");
+                if (!("jobId" in queued) || typeof queued.jobId !== "string") {
+                  throw new Error("Could not queue event invitations.");
+                }
                 setInvitationJobRunning(true);
                 void watchBackgroundJob(queued.jobId, toastId, (job) => {
                   const result = readInvitationResult(job.result);
@@ -204,7 +213,7 @@ function ModuleCard({
       )}
 
       {canManage && (enabled || moduleRecord.enabled) && (
-        <form action={formAction} className="event-module-save">
+        <form action={formAction} className="event-module-save" data-dashboard-action="event-module" data-loading-message="Saving event module..." data-toast-managed>
           <input name="eventId" type="hidden" value={eventId} />
           <input name="moduleKey" type="hidden" value={moduleRecord.key} />
           <input name="enabled" type="hidden" value={enabled ? "true" : "false"} />

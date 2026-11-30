@@ -6,11 +6,10 @@ import { LoaderCircle, Upload, X } from "lucide-react";
 import { beginBackgroundJobToast, watchBackgroundJob } from "@/components/background-job-toast";
 import { updateToast } from "@/components/toast-provider";
 import {
-  importGuestsFromCsvAction,
-  previewGuestCsvImportAction,
   type GuestCsvImportState,
   type GuestCsvPreviewState,
 } from "@/app/dashboard/attendees/actions";
+import { postDashboardMutation } from "@/components/dashboard-mutation-request";
 
 const csvTemplate = [
   "First name,Last name,Email,Phone,Company,Position,Category",
@@ -53,7 +52,12 @@ export function GuestCsvImport({
         const formData = new FormData();
         formData.set("eventId", eventId);
         formData.set("file", file);
-        setPreview(await previewGuestCsvImportAction(formData));
+        const response = await postDashboardMutation("attendee-preview", formData);
+        if (typeof response !== "object" || response === null || !("result" in response)) {
+          throw new Error("The CSV preview response was invalid.");
+        }
+        if (!isGuestCsvPreviewState(response.result)) throw new Error("The CSV preview response was invalid.");
+        setPreview(response.result);
       } catch (error) {
         console.error("Could not preview guest CSV:", error);
         setActionError("Could not preview this file. Check your connection and try again.");
@@ -76,7 +80,12 @@ export function GuestCsvImport({
         const formData = new FormData();
         formData.set("eventId", eventId);
         formData.set("file", file);
-        const queued = await importGuestsFromCsvAction(formData);
+        const response = await postDashboardMutation("attendee-import", formData);
+        if (typeof response !== "object" || response === null || !("result" in response)) {
+          throw new Error("The guest import response was invalid.");
+        }
+        const queued = response.result;
+        if (!isGuestCsvImportState(queued)) throw new Error("The guest import response was invalid.");
         if (queued.error) {
           updateToast(toastId, queued.error, "error");
           setResult(queued);
@@ -238,6 +247,39 @@ export function GuestCsvImport({
       )}
     </div>
   );
+}
+
+function isGuestCsvPreviewState(value: unknown): value is GuestCsvPreviewState {
+  if (typeof value !== "object" || value === null) return false;
+  if ("error" in value && value.error !== undefined && typeof value.error !== "string") return false;
+  if ("eventId" in value && value.eventId !== undefined && typeof value.eventId !== "string") return false;
+  if (!("rows" in value) || value.rows === undefined) return true;
+  return Array.isArray(value.rows) && value.rows.every((row) =>
+    typeof row === "object" && row !== null
+    && "rowNumber" in row && typeof row.rowNumber === "number"
+    && "firstName" in row && typeof row.firstName === "string"
+    && "lastName" in row && typeof row.lastName === "string"
+    && "email" in row && typeof row.email === "string"
+    && "phone" in row && typeof row.phone === "string"
+    && "company" in row && typeof row.company === "string"
+    && "position" in row && typeof row.position === "string"
+    && "category" in row && typeof row.category === "string"
+    && "error" in row && (typeof row.error === "string" || row.error === null),
+  );
+}
+
+function isGuestCsvImportState(value: unknown): value is GuestCsvImportState {
+  return typeof value === "object" && value !== null
+    && (!("error" in value) || value.error === undefined || typeof value.error === "string")
+    && (!("jobId" in value) || value.jobId === undefined || typeof value.jobId === "string")
+    && (!("importedCount" in value) || value.importedCount === undefined || typeof value.importedCount === "number")
+    && (!("skippedRows" in value) || value.skippedRows === undefined || (
+      Array.isArray(value.skippedRows) && value.skippedRows.every((issue) =>
+        typeof issue === "object" && issue !== null
+        && "rowNumber" in issue && typeof issue.rowNumber === "number"
+        && "message" in issue && typeof issue.message === "string",
+      )
+    ));
 }
 
 function readImportResult(value: unknown): { importedCount: number; skippedRows: Array<{ rowNumber: number; message: string }> } | null {

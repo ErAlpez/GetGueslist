@@ -53,11 +53,11 @@ export function EventMoreMenu({
           </Link>
           {canUseEventLifecycle ? (
             <>
-              <form action={duplicateEventAction}>
+              <form action={duplicateEventAction} data-dashboard-action="event-duplicate" data-loading-message="Duplicating event..." data-toast-managed>
                 <input name="eventId" type="hidden" value={eventId} />
                 <button type="submit"><Copy size={13} /> Duplicate event</button>
               </form>
-              <form action={archiveEventAction}>
+              <form action={archiveEventAction} data-dashboard-action="event-archive" data-loading-message="Archiving event..." data-toast-managed>
                 <input name="eventId" type="hidden" value={eventId} />
                 <ConfirmButton message="Archive this event? Its records will be kept.">
                   Archive event
@@ -70,7 +70,7 @@ export function EventMoreMenu({
               <span className="event-more-locked"><LockKeyhole size={13} /> Archive · Starter</span>
             </>
           )}
-          <form action={deleteEventAction}>
+          <form action={deleteEventAction} data-dashboard-action="event-delete" data-loading-message="Deleting event..." data-toast-managed>
             <input name="eventId" type="hidden" value={eventId} />
             <ConfirmButton
               className="danger-action"

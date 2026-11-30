@@ -1,11 +1,12 @@
 "use client";
 
-import { useActionState, useState } from "react";
-import { useActionToastFeedback } from "@/components/toast-provider";
+import { useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { LoaderCircle, MessageSquareText, Star, X } from "lucide-react";
 import { usePreferences } from "@/components/preferences-provider";
-import { submitFeedbackAction, type FeedbackFormState } from "@/app/dashboard/feedback/actions";
+import type { FeedbackFormState } from "@/app/dashboard/feedback/actions";
+import { postDashboardMutation } from "@/components/dashboard-mutation-request";
+import { showToast, updateToast } from "@/components/toast-provider";
 import "./feedback-dialog.css";
 
 const initialState: FeedbackFormState = {};
@@ -37,9 +38,43 @@ export function FeedbackDialog({ collapsed, isWorkspaceOwner }: { collapsed: boo
 
 function FeedbackForm({ isWorkspaceOwner, onClose }: { isWorkspaceOwner: boolean; onClose: () => void }) {
   const { t } = usePreferences();
-  const [state, formAction, pending] = useActionState(submitFeedbackAction, initialState);
-  useActionToastFeedback(pending, state);
+  const [state, setState] = useState<FeedbackFormState>(initialState);
+  const [pending, setPending] = useState(false);
   const [rating, setRating] = useState(0);
+
+  async function submitFeedback(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    setPending(true);
+    setState({});
+    const toastId = showToast("Sending feedback...", "loading", { deduplicate: false });
+    try {
+      const payload = await postDashboardMutation("feedback-submit", formData);
+      if (typeof payload !== "object" || payload === null || !("result" in payload)
+        || typeof payload.result !== "object" || payload.result === null) {
+        throw new Error("The feedback response was invalid.");
+      }
+      const result = payload.result;
+      if ("error" in result && typeof result.error === "string") {
+        setState({ error: result.error });
+        updateToast(toastId, result.error, "error");
+      } else if ("success" in result && result.success === true) {
+        setState({
+          success: true,
+          notificationError: "notificationError" in result && result.notificationError === true,
+        });
+        updateToast(toastId, "Feedback submitted.", "success");
+      } else {
+        throw new Error("The feedback response was invalid.");
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Could not submit feedback.";
+      setState({ error: message });
+      updateToast(toastId, message, "error");
+    } finally {
+      setPending(false);
+    }
+  }
 
   return (
     <div
@@ -69,7 +104,7 @@ function FeedbackForm({ isWorkspaceOwner, onClose }: { isWorkspaceOwner: boolean
               <h2 id="feedback-dialog-title">{t("Rate your experience")}</h2>
               <p>{t("Tell us what went well or what we could improve.")}</p>
             </div>
-            <form action={formAction} className="feedback-form">
+            <form className="feedback-form" data-toast-managed onSubmit={submitFeedback}>
               <fieldset className="feedback-rating">
                 <legend>{t("Your rating")}</legend>
                 <div className="feedback-stars">

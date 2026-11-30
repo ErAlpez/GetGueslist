@@ -50,7 +50,15 @@ export function EventForm({ event }: { event?: { id: string; updatedAt: string; 
   }
 
   return localizeNode((
-    <form action={formAction} className="event-form">
+    <form
+      action={formAction}
+      className="event-form"
+      data-dashboard-action={event ? "event-update" : "event-create"}
+      data-event-id={event?.id}
+      data-expected-updated-at={event?.updatedAt}
+      data-loading-message={event ? "Saving event changes..." : "Creating event..."}
+      data-toast-managed
+    >
       {state.error && <p aria-live="polite" className="form-message form-error">{state.error}</p>}
       <section className="form-section">
         <div className="form-section-heading"><span>01</span><div><h2>Event details</h2><p>Give your event a name and a clear description.</p></div></div>

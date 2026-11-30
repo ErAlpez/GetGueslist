@@ -379,7 +379,7 @@ export async function getSuperAdminHealthDashboard(
   return {
     ...summary,
     runCount: runs.length,
-    lastCheckedAt: runs[0]?.checkedAt ?? null,
+    lastCheckedAt: runs.at(0)?.checkedAt ?? null,
     services,
     hourlyAvailability,
   };

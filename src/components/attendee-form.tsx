@@ -17,7 +17,7 @@ export function AttendeeForm({ eventId, eventName }: { eventId: string; eventNam
   useActionToastFeedback(pending, state);
 
   return localizeNode((
-    <form action={formAction} className="event-form">
+    <form action={formAction} className="event-form" data-dashboard-action="attendee-register" data-loading-message="Adding guest..." data-toast-managed>
       <input name="eventId" type="hidden" value={eventId} />
       {state.error && <p aria-live="polite" className="form-message form-error">{state.error}</p>}
       <section className="form-section">

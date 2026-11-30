@@ -3,6 +3,7 @@ import { AccountMenu } from "@/components/account-menu";
 import { AppSidebar } from "@/components/app-sidebar";
 import { DashboardActivityRefresh } from "@/components/dashboard-activity-refresh";
 import { DashboardLoadingContent } from "@/components/dashboard-loading-content";
+import { DashboardMutationObserver } from "@/components/dashboard-mutation-observer";
 import { DashboardMotion } from "@/components/dashboard-motion";
 import { NotificationPopover } from "@/components/notification-popover";
 import { TopbarEventSearch } from "@/components/topbar-event-search";
@@ -41,6 +42,7 @@ async function DashboardShell({ children }: { children: ReactNode }) {
       <OfflineWorkspaceContext userId={context.user.id} workspaceId={context.workspace.id} />
       <DashboardMotion />
       <DashboardActivityRefresh />
+      <DashboardMutationObserver />
       <AppSidebar
         canContactSupport={workspaceHasFeature(context.subscription, "support")}
         isSuperAdmin={isSuperAdminEmail(context.user.email, context.user.emailVerified)}

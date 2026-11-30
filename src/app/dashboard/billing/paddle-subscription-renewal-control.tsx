@@ -60,6 +60,9 @@ export function PaddleSubscriptionRenewalControl({
         <form
           action={disableAction}
           className="billing-renewal-confirmation"
+          data-dashboard-action="billing-cancel-renewal"
+          data-loading-message="Turning auto-renew off..."
+          data-toast-managed
           onSubmit={() => setConfirming(false)}
         >
           <input name="confirmAutoRenewOff" type="hidden" value="yes" />

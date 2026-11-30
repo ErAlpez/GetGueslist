@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { ArrowLeft, RotateCcw, Sparkles, TicketCheck, Trophy, Users } from "lucide-react";
-import { drawRaffleWinnerAction, resetRaffleAction } from "@/app/dashboard/events/[eventId]/raffle/actions";
+import { showToast, updateToast } from "@/components/toast-provider";
+import { postDashboardMutation } from "@/components/dashboard-mutation-request";
 
 type RaffleEntry = {
   id: string;
@@ -61,29 +62,82 @@ export function LiveRafflePicker({
 
   function drawWinner() {
     setError("");
+    const toastId = showToast("Selecting a raffle winner...", "loading", { deduplicate: false });
     startTransition(async () => {
-      const result = await drawRaffleWinnerAction(eventId);
-      if (!result.success) {
-        setError(result.error);
+      const formData = new FormData();
+      formData.set("eventId", eventId);
+      let payload: unknown;
+      try {
+        payload = await postDashboardMutation("raffle-draw", formData);
+      } catch (requestError) {
+        const message = requestError instanceof Error ? requestError.message : "The raffle draw could not be completed.";
+        setError(message);
+        updateToast(toastId, message, "error");
         return;
       }
+      if (
+        typeof payload !== "object" || payload === null || !("result" in payload)
+        || typeof payload.result !== "object" || payload.result === null
+        || !("success" in payload.result) || payload.result.success !== true
+        || !("winner" in payload.result) || typeof payload.result.winner !== "object" || payload.result.winner === null
+        || !("id" in payload.result.winner) || typeof payload.result.winner.id !== "string"
+        || !("name" in payload.result.winner) || typeof payload.result.winner.name !== "string"
+        || !("drawnAt" in payload.result.winner) || typeof payload.result.winner.drawnAt !== "string"
+        || !("remainingCount" in payload.result) || typeof payload.result.remainingCount !== "number"
+      ) {
+        const message = typeof payload === "object" && payload !== null && "result" in payload
+          && typeof payload.result === "object" && payload.result !== null
+          && "error" in payload.result && typeof payload.result.error === "string"
+          ? payload.result.error
+          : "The raffle response was invalid.";
+        setError(message);
+        updateToast(toastId, message, "error");
+        return;
+      }
+      const winner = {
+        id: payload.result.winner.id,
+        name: payload.result.winner.name,
+        drawnAt: payload.result.winner.drawnAt,
+      };
 
-      const remainingEntries = entries.filter((entry) => entry.id !== result.winner.id);
+      const remainingEntries = entries.filter((entry) => entry.id !== winner.id);
       setEntries(remainingEntries);
-      setAvailableCount(result.remainingCount);
-      setPendingWinner(result.winner);
+      setAvailableCount(payload.result.remainingCount);
+      setPendingWinner(winner);
       setDisplayName(remainingEntries[0]?.name ?? "Drawing...");
       setSpinning(true);
+      updateToast(toastId, "Raffle winner selected.", "success");
     });
   }
 
   function resetRaffle() {
     if (!window.confirm("Reset this raffle? This clears all winners and makes every checked-in guest eligible again.")) return;
     setError("");
+    const toastId = showToast("Resetting raffle...", "loading", { deduplicate: false });
     startTransition(async () => {
-      const result = await resetRaffleAction(eventId);
-      if (!result.success) {
-        setError(result.error ?? "The raffle could not be reset.");
+      const formData = new FormData();
+      formData.set("eventId", eventId);
+      let payload: unknown;
+      try {
+        payload = await postDashboardMutation("raffle-reset", formData);
+      } catch (requestError) {
+        const message = requestError instanceof Error ? requestError.message : "The raffle could not be reset.";
+        setError(message);
+        updateToast(toastId, message, "error");
+        return;
+      }
+      if (
+        typeof payload !== "object" || payload === null || !("result" in payload)
+        || typeof payload.result !== "object" || payload.result === null
+        || !("success" in payload.result) || payload.result.success !== true
+      ) {
+        const message = typeof payload === "object" && payload !== null && "result" in payload
+          && typeof payload.result === "object" && payload.result !== null
+          && "error" in payload.result && typeof payload.result.error === "string"
+          ? payload.result.error
+          : "The raffle could not be reset.";
+        setError(message);
+        updateToast(toastId, message, "error");
         return;
       }
 
@@ -98,6 +152,7 @@ export function LiveRafflePicker({
       setPendingWinner(null);
       setDisplayName("Ready to draw");
       setSpinning(false);
+      updateToast(toastId, "Raffle reset.", "success");
     });
   }
 

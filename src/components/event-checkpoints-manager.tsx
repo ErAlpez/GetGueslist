@@ -46,6 +46,9 @@ function EventCheckpointEditForm({
     <form
       action={formAction}
       className="event-checkpoint-edit"
+      data-dashboard-action="event-checkpoint-update"
+      data-loading-message="Saving checkpoint..."
+      data-toast-managed
       onChange={() => setEdited(true)}
       onSubmit={() => setEdited(false)}
     >
@@ -95,7 +98,7 @@ function EventCheckpointDeleteForm({
   useActionToastFeedback(pending, state);
 
   return localizeNode((
-    <form action={formAction} className="event-checkpoint-delete">
+    <form action={formAction} className="event-checkpoint-delete" data-dashboard-action="event-checkpoint-delete" data-loading-message="Deleting checkpoint..." data-toast-managed>
       <input name="eventId" type="hidden" value={eventId} />
       <input name="checkpointId" type="hidden" value={checkpoint.id} />
       <ConfirmButton
@@ -148,7 +151,7 @@ export function EventCheckpointsManager({
       {error && <p className="form-message form-error event-checkpoint-notice" role="alert">{checkpointErrors[error] ?? "The checkpoint change could not be completed."}</p>}
 
       {canManage && (
-        <form action={createAction} className="event-checkpoint-create">
+        <form action={createAction} className="event-checkpoint-create" data-dashboard-action="event-checkpoint-create" data-loading-message="Adding checkpoint..." data-toast-managed>
           <input name="eventId" type="hidden" value={eventId} />
           <label className="form-field">
             Checkpoint name

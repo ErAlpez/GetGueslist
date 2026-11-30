@@ -64,7 +64,7 @@ function EventAttachmentRow({ attachment, eventId }: EventAttachmentRowProps) {
         >
           <Download aria-hidden="true" size={14} />
         </a>
-        <form action={formAction}>
+        <form action={formAction} data-dashboard-action="event-attachment-delete" data-loading-message="Deleting attachment..." data-toast-managed>
           <input name="eventId" type="hidden" value={eventId} />
           <input name="attachmentId" type="hidden" value={attachment.id} />
           <ConfirmButton
@@ -109,7 +109,7 @@ export function EventAttachmentsManager({
       <div className="panel-heading-row">
         <div><h2>{t("Event attachments")}</h2><p>{t("Upload PDFs or images for this event.")}</p></div>
       </div>
-      <form action={formAction} className="event-attachment-upload">
+      <form action={formAction} className="event-attachment-upload" data-dashboard-action="event-attachment-upload" data-loading-message="Uploading attachment..." data-toast-managed>
         <input name="eventId" type="hidden" value={eventId} />
         <label className="button button-light profile-picture-choose">
           <input

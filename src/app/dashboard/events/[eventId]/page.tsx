@@ -154,10 +154,10 @@ export default async function EventDetailPage({ params, searchParams }: EventDet
         </div>
         <div className="event-detail-actions">
           {event.status === "DRAFT" && canManage ? canUseEventLifecycle
-            ? <form action={publishEventAction}><input name="eventId" type="hidden" value={event.id} /><button className="button button-dark app-primary-button" type="submit"><ExternalLink size={14} /> Publish event</button></form>
+            ? <form action={publishEventAction} data-dashboard-action="event-publish" data-loading-message="Publishing event..." data-toast-managed><input name="eventId" type="hidden" value={event.id} /><button className="button button-dark app-primary-button" type="submit"><ExternalLink size={14} /> Publish event</button></form>
             : <span className="plan-gated-label"><LockKeyhole size={12} /> Publish requires Starter</span>
             : null}
-          {event.status !== "DRAFT" && canManage ? <form action={unpublishEventAction}><input name="eventId" type="hidden" value={event.id} /><button className="button button-light event-action-button" type="submit">Unpublish</button></form> : null}
+          {event.status !== "DRAFT" && canManage ? <form action={unpublishEventAction} data-dashboard-action="event-unpublish" data-loading-message="Unpublishing event..." data-toast-managed><input name="eventId" type="hidden" value={event.id} /><button className="button button-light event-action-button" type="submit">Unpublish</button></form> : null}
           {canManage && (
             <EventMoreMenu canUseEventLifecycle={canUseEventLifecycle} eventId={event.id} />
           )}

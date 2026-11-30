@@ -111,7 +111,7 @@ export function EventLogoForm({ eventId, logo }: { eventId: string; logo: string
   const visibleImageData = state.success && submittedImageData === imageData ? "" : imageData;
   const preview = visibleImageData || savedLogo;
   return (
-    <form action={formAction} className="event-logo-form">
+    <form action={formAction} className="event-logo-form" data-dashboard-action="event-logo" data-loading-message="Saving event logo..." data-toast-managed>
       <div className="event-logo-preview" role="img" aria-label={t("Event logo preview")}>
         {preview ? <Image alt="" height={80} src={preview} unoptimized width={120} /> : <ImagePlus aria-hidden="true" size={24} />}
       </div>
