@@ -40,7 +40,7 @@
 [data-theme="dark"] .app-toast-dismiss:hover { background: #34413a; }
 
 @keyframes app-toast-spin { to { transform: rotate(360deg); } }
-@keyframes app-toast-in { from { opacity: 0; transform: translateX(-14px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes app-toast-in { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: translateX(0); } }
 @keyframes app-toast-out { from { opacity: 1; transform: translateX(0); } to { opacity: 0; transform: translateX(14px); } }
 
 @media (prefers-reduced-motion: reduce) {
