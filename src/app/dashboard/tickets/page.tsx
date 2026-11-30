@@ -19,14 +19,16 @@ type TicketsPageProps = {
 const pageSize = 20;
 
 export default async function TicketsPage({ searchParams }: TicketsPageProps) {
-  const { locale } = await getPreferences();
-  const context = await requireWorkspaceSection("tickets");
+  const [{ locale }, context, { event: eventId, issued, page: pageParam }] = await Promise.all([
+    getPreferences(),
+    requireWorkspaceSection("tickets"),
+    searchParams,
+  ]);
   const canManageAttendees = workspaceRoleHasPermission(context.membership.role, "attendees.manage");
   const canManageEvents = workspaceRoleHasPermission(context.membership.role, "events.manage");
   const canViewTicketStatus = workspaceHasFeature(context.subscription, "checkin_activity");
   const canExportCsv = workspaceHasFeature(context.subscription, "csv_exports");
   const canExportWorkspace = workspaceHasFeature(context.subscription, "workspace_exports");
-  const { event: eventId, issued, page: pageParam } = await searchParams;
   const requestedPage = Number(pageParam ?? 1);
   const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
   const prisma = getPrisma();
@@ -55,10 +57,7 @@ export default async function TicketsPage({ searchParams }: TicketsPageProps) {
       },
     },
   };
-  const totalCount = await prisma.ticket.count({ where: ticketWhere });
-  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
-  const currentPage = Math.min(page, totalPages);
-  const tickets = await prisma.ticket.findMany({
+  const findTickets = (pageNumber: number) => prisma.ticket.findMany({
     where: ticketWhere,
     include: {
       registration: {
@@ -73,9 +72,16 @@ export default async function TicketsPage({ searchParams }: TicketsPageProps) {
       },
     },
     orderBy: { createdAt: "desc" },
-    skip: (currentPage - 1) * pageSize,
+    skip: (pageNumber - 1) * pageSize,
     take: pageSize,
   });
+  const [totalCount, requestedTickets] = await Promise.all([
+    prisma.ticket.count({ where: ticketWhere }),
+    findTickets(page),
+  ]);
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const tickets = currentPage === page ? requestedTickets : await findTickets(currentPage);
 
   function ticketsHref(nextPage?: number) {
     const search = new URLSearchParams();

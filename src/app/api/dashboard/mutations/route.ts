@@ -6,6 +6,7 @@ import * as billingActions from "@/app/dashboard/billing/actions";
 import * as demoPlanActions from "@/app/dashboard/demo-plan/actions";
 import * as demoRoleActions from "@/app/dashboard/demo-role/actions";
 import * as eventActions from "@/app/dashboard/events/actions";
+import * as deliveryActions from "@/app/dashboard/events/[eventId]/communications/actions";
 import * as raffleActions from "@/app/dashboard/events/[eventId]/raffle/actions";
 import * as feedbackActions from "@/app/dashboard/feedback/actions";
 import * as fileActions from "@/app/dashboard/files/actions";
@@ -49,8 +50,12 @@ const mutations: Record<string, Mutation> = {
   "event-archive": (formData) => eventActions.archiveEventAction(formData),
   "event-delete": (formData) => eventActions.deleteEventAction(formData),
   "event-duplicate": (formData) => eventActions.duplicateEventAction(formData),
-  "raffle-draw": (formData) => raffleActions.drawRaffleWinnerAction(String(formData.get("eventId") ?? "")),
+  "raffle-draw": (formData) => raffleActions.drawRaffleWinnerAction(
+    String(formData.get("eventId") ?? ""),
+    String(formData.get("idempotencyKey") ?? ""),
+  ),
   "raffle-reset": (formData) => raffleActions.resetRaffleAction(String(formData.get("eventId") ?? "")),
+  "delivery-retry": (formData) => deliveryActions.retryAutomatedDeliveryAction(formData),
   "feedback-submit": (formData) => feedbackActions.submitFeedbackAction({}, formData),
   "workspace-file-upload": (formData) => fileActions.uploadWorkspaceFileAction({}, formData),
   "workspace-file-delete": (formData) => fileActions.deleteWorkspaceFileAction({}, formData),

@@ -1,22 +1,23 @@
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
+import { createHash } from "node:crypto";
 import { getPrisma } from "@/lib/prisma";
 import { getWorkspaceContext } from "@/lib/workspace";
 import { workspaceRoleHasPermission } from "@/lib/workspace-roles";
 import { getTicketIdFromToken, hashTicketToken, verifyTicketToken } from "@/lib/tickets";
 import { getMobileCheckinAccess, hasMobileCheckinCookie } from "@/lib/mobile-checkin";
-import { generateAttendanceCertificate } from "@/lib/certificate";
-import { sendAttendanceCertificateEmail } from "@/lib/email";
-import { readEventLogo } from "@/lib/event-logo";
 
 const requestSchema = z.object({
   eventId: z.string().min(1),
   token: z.string().min(1).max(500),
+  idempotencyKey: z.string().uuid(),
   deviceId: z.string().max(120).optional(),
   checkpointId: z.string().min(1).max(100).optional(),
 });
 
 class CheckpointCapacityReached extends Error {}
+
+const checkinRequestRetentionMs = 90 * 24 * 60 * 60 * 1000;
 
 export async function POST(request: Request) {
   const hasMobileCookie = await hasMobileCheckinCookie();
@@ -41,7 +42,7 @@ export async function POST(request: Request) {
     return Response.json({ result: "invalid_request", message: "Provide an event and ticket token." }, { status: 400 });
   }
 
-  const { eventId, token, deviceId, checkpointId } = parsed.data;
+  const { eventId, token, idempotencyKey, deviceId, checkpointId } = parsed.data;
   if (mobileAccess && eventId !== mobileAccess.eventId) {
     return Response.json({ result: "forbidden", message: "This scanner is not paired with that event." }, { status: 403 });
   }
@@ -50,6 +51,9 @@ export async function POST(request: Request) {
   const now = new Date();
   const workspaceId = mobileAccess?.workspaceId ?? context?.workspace.id;
   if (!workspaceId) return Response.json({ result: "unauthorized" }, { status: 401 });
+  const requestHash = createHash("sha256")
+    .update(`${eventId}\0${hashTicketToken(token)}\0${checkpointId ?? ""}`)
+    .digest("hex");
 
   if (mobileAccess) {
     const activeSession = await prisma.mobileCheckinAccess.updateMany({
@@ -76,9 +80,29 @@ export async function POST(request: Request) {
 
   let result: Awaited<ReturnType<typeof validateTicket>>;
   try {
-    result = await validateTicket(ticketId, workspaceId);
+    result = await validateTicket(ticketId, workspaceId, requestHash);
   } catch (error) {
-    if (error instanceof CheckpointCapacityReached) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      const previousRequest = await prisma.checkinRequest.findUnique({
+        where: { workspaceId_idempotencyKey: { workspaceId, idempotencyKey } },
+      });
+      if (previousRequest && previousRequest.expiresAt > now) {
+        if (previousRequest.requestHash !== requestHash) {
+          return Response.json({ result: "idempotency_conflict", message: "This scan request key was already used for a different ticket." }, { status: 409 });
+        }
+        result = await replayCheckinRequest(previousRequest);
+      } else {
+        const uniqueTarget = error.meta?.target;
+        const duplicateCheckpointClaim =
+          Array.isArray(uniqueTarget)
+            ? uniqueTarget.includes("checkpointId") && uniqueTarget.includes("registrationId")
+            : typeof uniqueTarget === "string" && uniqueTarget.includes("checkpointId_registrationId");
+        if (checkpointId && duplicateCheckpointClaim) {
+          return Response.json({ result: "already_claimed", message: "This guest has already claimed this checkpoint." }, { status: 409 });
+        }
+        throw error;
+      }
+    } else if (error instanceof CheckpointCapacityReached) {
       const checkpoint = checkpointId
         ? await prisma.eventCheckpoint.findFirst({
             where: { id: checkpointId, eventId },
@@ -88,22 +112,86 @@ export async function POST(request: Request) {
       return checkpoint
         ? Response.json({ result: "checkpoint_full", message: "This checkpoint has reached its capacity." }, { status: 409 })
         : Response.json({ result: "invalid_checkpoint", message: "This checkpoint is no longer available." }, { status: 404 });
+    } else {
+      throw error;
     }
-    const uniqueTarget = error instanceof Prisma.PrismaClientKnownRequestError
-      ? error.meta?.target
-      : undefined;
-    const duplicateCheckpointClaim =
-      Array.isArray(uniqueTarget)
-        ? uniqueTarget.includes("checkpointId") && uniqueTarget.includes("registrationId")
-        : typeof uniqueTarget === "string" && uniqueTarget.includes("checkpointId_registrationId");
-    if (checkpointId && error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002" && duplicateCheckpointClaim) {
-      return Response.json({ result: "already_claimed", message: "This guest has already claimed this checkpoint." }, { status: 409 });
-    }
-    throw error;
   }
 
-  async function validateTicket(ticketId: string, workspaceId: string) {
+  async function replayCheckinRequest(previousRequest: {
+    eventId: string;
+    registrationId: string;
+    checkpointId: string | null;
+    result: string;
+    occurredAt: Date;
+  }) {
+    const registration = await prisma.eventRegistration.findFirst({
+      where: { id: previousRequest.registrationId, eventId: previousRequest.eventId },
+      select: { attendee: { select: { firstName: true, lastName: true } } },
+    });
+    if (!registration) return { result: "invalid_ticket" as const };
+
+    const attendeeName = `${registration.attendee.firstName} ${registration.attendee.lastName}`;
+    if (previousRequest.result === "CLAIMED" && previousRequest.checkpointId) {
+      const checkpoint = await prisma.eventCheckpoint.findFirst({
+        where: { id: previousRequest.checkpointId, eventId: previousRequest.eventId },
+        select: { name: true },
+      });
+      return {
+        result: "claimed" as const,
+        registrationId: previousRequest.registrationId,
+        attendeeName,
+        checkpointName: checkpoint?.name ?? "Checkpoint",
+        replayed: true,
+      };
+    }
+    return {
+      result: "checked_in" as const,
+      registrationId: previousRequest.registrationId,
+      attendeeName,
+      checkedInAt: previousRequest.occurredAt.toISOString(),
+      replayed: true,
+    };
+  }
+
+  async function validateTicket(ticketId: string, workspaceId: string, requestHash: string) {
     return prisma.$transaction(async (transaction) => {
+    const previousRequest = await transaction.checkinRequest.findUnique({
+      where: { workspaceId_idempotencyKey: { workspaceId, idempotencyKey } },
+    });
+    if (previousRequest && previousRequest.expiresAt > now) {
+      if (previousRequest.requestHash !== requestHash) {
+        return { result: "idempotency_conflict" as const };
+      }
+      const registration = await transaction.eventRegistration.findFirst({
+        where: { id: previousRequest.registrationId, eventId: previousRequest.eventId },
+        select: { attendee: { select: { firstName: true, lastName: true } } },
+      });
+      if (!registration) return { result: "invalid_ticket" as const };
+      const attendeeName = `${registration.attendee.firstName} ${registration.attendee.lastName}`;
+      if (previousRequest.result === "CLAIMED" && previousRequest.checkpointId) {
+        const checkpoint = await transaction.eventCheckpoint.findFirst({
+          where: { id: previousRequest.checkpointId, eventId: previousRequest.eventId },
+          select: { name: true },
+        });
+        return {
+          result: "claimed" as const,
+          registrationId: previousRequest.registrationId,
+          attendeeName,
+          checkpointName: checkpoint?.name ?? "Checkpoint",
+          replayed: true,
+        };
+      }
+      return {
+        result: "checked_in" as const,
+        registrationId: previousRequest.registrationId,
+        attendeeName,
+        checkedInAt: previousRequest.occurredAt.toISOString(),
+        replayed: true,
+      };
+    }
+    if (previousRequest) {
+      await transaction.checkinRequest.delete({ where: { id: previousRequest.id } });
+    }
     const ticket = await transaction.ticket.findUnique({
       where: { id: ticketId },
       include: {
@@ -120,7 +208,6 @@ export async function POST(request: Request) {
                 timezone: true,
                 status: true,
                 archivedAt: true,
-                settings: { select: { customBranding: true } },
               },
             },
           },
@@ -176,13 +263,14 @@ export async function POST(request: Request) {
       if (!checkpoint) return { result: "invalid_checkpoint" as const };
 
       const scanDeviceId = mobileAccess?.id ?? deviceId;
-      await transaction.checkpointClaim.create({
+      const claim = await transaction.checkpointClaim.create({
         data: {
           checkpointId: checkpoint.id,
           registrationId: ticket.registrationId,
           operatorId: mobileAccess ? null : context?.user.id ?? null,
           deviceId: scanDeviceId ?? null,
         },
+        select: { createdAt: true },
       });
 
       const updated = await transaction.$executeRaw`
@@ -210,23 +298,46 @@ export async function POST(request: Request) {
         },
       });
 
+      await transaction.checkinRequest.create({
+        data: {
+          workspaceId,
+          eventId,
+          idempotencyKey,
+          requestHash,
+          result: "CLAIMED",
+          registrationId: ticket.registrationId,
+          checkpointId: checkpoint.id,
+          occurredAt: claim.createdAt,
+          expiresAt: new Date(now.getTime() + checkinRequestRetentionMs),
+        },
+      });
+
       return {
         result: "claimed" as const,
+        registrationId: ticket.registrationId,
         attendeeName: `${ticket.registration.attendee.firstName} ${ticket.registration.attendee.lastName}`,
         checkpointName: checkpoint.name,
+        replayed: false,
       };
     }
 
     if (ticket.status !== "ACTIVE") {
+      const attendance = ticket.status === "USED"
+        ? await transaction.attendanceLog.findFirst({
+            where: { ticketId: ticket.id, action: "CHECK_IN" },
+            select: { createdAt: true },
+          })
+        : null;
       return {
         result: ticket.status === "USED" ? "already_checked_in" as const : "ticket_unavailable" as const,
         attendeeName: `${ticket.registration.attendee.firstName} ${ticket.registration.attendee.lastName}`,
         eventName: ticket.registration.event.name,
+        ...(attendance ? { checkedInAt: attendance.createdAt.toISOString() } : {}),
       };
     }
 
-    const now = new Date();
-    if (ticket.expiresAt && ticket.expiresAt <= now) {
+    const checkinNow = new Date();
+    if (ticket.expiresAt && ticket.expiresAt <= checkinNow) {
       await transaction.ticket.update({
         where: { id: ticket.id },
         data: { status: "EXPIRED" },
@@ -238,13 +349,21 @@ export async function POST(request: Request) {
       where: {
         id: ticket.id,
         status: "ACTIVE",
-        OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+        OR: [{ expiresAt: null }, { expiresAt: { gt: checkinNow } }],
       },
       data: { status: "USED" },
     });
 
     if (update.count !== 1) {
-      return { result: "already_checked_in" as const };
+      const attendance = await transaction.attendanceLog.findFirst({
+        where: { ticketId: ticket.id, action: "CHECK_IN" },
+        select: { createdAt: true },
+      });
+      return {
+        result: "already_checked_in" as const,
+        attendeeName: `${ticket.registration.attendee.firstName} ${ticket.registration.attendee.lastName}`,
+        ...(attendance ? { checkedInAt: attendance.createdAt.toISOString() } : {}),
+      };
     }
 
     const scanDeviceId = mobileAccess?.id ?? deviceId;
@@ -261,17 +380,17 @@ export async function POST(request: Request) {
           eventId,
           deviceId: scanDeviceId,
           name: mobileAccess?.deviceName,
-          lastSeenAt: now,
+          lastSeenAt: checkinNow,
         },
         update: {
           eventId,
-          lastSeenAt: now,
+          lastSeenAt: checkinNow,
           ...(mobileAccess ? { name: mobileAccess.deviceName } : {}),
         },
       });
     }
 
-    await transaction.attendanceLog.create({
+    const attendance = await transaction.attendanceLog.create({
       data: {
         workspaceId,
         eventId,
@@ -282,6 +401,7 @@ export async function POST(request: Request) {
         deviceId: scanDeviceId ?? null,
         operatorId: mobileAccess ? null : context?.user.id ?? null,
       },
+      select: { createdAt: true },
     });
 
     await transaction.activityLog.create({
@@ -299,16 +419,36 @@ export async function POST(request: Request) {
       },
     });
 
+    if (ticket.registration.attendee.email) {
+      await transaction.automatedEmailDelivery.create({
+        data: {
+          registrationId: ticket.registrationId,
+          kind: "ATTENDANCE_CERTIFICATE",
+          scheduledAt: attendance.createdAt,
+        },
+      });
+    }
+
+    await transaction.checkinRequest.create({
+      data: {
+        workspaceId,
+        eventId,
+        idempotencyKey,
+        requestHash,
+        result: "CHECKED_IN",
+        registrationId: ticket.registrationId,
+        occurredAt: attendance.createdAt,
+        expiresAt: new Date(now.getTime() + checkinRequestRetentionMs),
+      },
+    });
+
     return {
       result: "checked_in" as const,
+      registrationId: ticket.registrationId,
       attendeeName: `${ticket.registration.attendee.firstName} ${ticket.registration.attendee.lastName}`,
-      attendeeEmail: ticket.registration.attendee.email,
       eventName: ticket.registration.event.name,
-      eventStartsAt: ticket.registration.event.startsAt,
-      eventEndsAt: ticket.registration.event.endsAt,
-      eventTimeZone: ticket.registration.event.timezone,
-      eventLogo: readEventLogo(ticket.registration.event.settings?.customBranding),
-      checkedInAt: now.toISOString(),
+      checkedInAt: attendance.createdAt.toISOString(),
+      replayed: false,
     };
     });
   }
@@ -318,6 +458,9 @@ export async function POST(request: Request) {
   }
   if (result.result === "already_checked_in") {
     return Response.json({ ...result, message: "This ticket has already been used." }, { status: 409 });
+  }
+  if (result.result === "idempotency_conflict") {
+    return Response.json({ result: "idempotency_conflict", message: "This scan request key was already used for a different ticket." }, { status: 409 });
   }
   if (result.result === "ticket_unavailable") {
     return Response.json({ ...result, message: "This ticket is cancelled or no longer active." }, { status: 409 });
@@ -342,54 +485,23 @@ export async function POST(request: Request) {
     return Response.json({ result: "invalid_request", message: "This ticket could not be checked in." }, { status: 500 });
   }
 
-  const { eventLogo, ...publicResult } = result;
-  let certificateEmailStatus: "sent" | "failed" | "no_email" | "unavailable" = "no_email";
-  let certificatePdf: Buffer;
-  try {
-    certificatePdf = await generateAttendanceCertificate({
-      attendeeName: result.attendeeName,
-      eventName: result.eventName,
-      eventStartsAt: result.eventStartsAt,
-      eventEndsAt: result.eventEndsAt,
-      checkedInAt: new Date(result.checkedInAt),
-      timeZone: result.eventTimeZone,
-      eventLogo,
-    });
-  } catch (error) {
-    console.error("Attendance certificate could not be generated:", error instanceof Error ? error.message : "Unknown error");
-    certificateEmailStatus = "unavailable";
-    return Response.json({ ...publicResult, certificateEmailStatus }, { status: 200 });
-  }
-
-  if (result.attendeeEmail) {
-    try {
-      const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? process.env.BETTER_AUTH_URL;
-      if (!baseUrl) throw new Error("Set NEXT_PUBLIC_APP_URL or BETTER_AUTH_URL to enable certificate email delivery.");
-      const appUrl = new URL(baseUrl);
-      if (!["http:", "https:"].includes(appUrl.protocol)) throw new Error("The application URL must use HTTP or HTTPS.");
-      if (
-        appUrl.username ||
-        appUrl.password ||
-        ["localhost", "127.0.0.1", "[::1]"].includes(appUrl.hostname) ||
-        appUrl.hostname.endsWith(".localhost")
-      ) {
-        throw new Error("Certificate email delivery requires a public application URL without credentials.");
-      }
-
-      const certificateUrl = new URL(`/t/${encodeURIComponent(token)}/certificate`, appUrl);
-      await sendAttendanceCertificateEmail({
-        to: result.attendeeEmail,
-        guestName: result.attendeeName,
-        eventName: result.eventName,
-        certificateUrl: certificateUrl.toString(),
-        certificatePdf,
-      });
-      certificateEmailStatus = "sent";
-    } catch (error) {
-      console.error("Attendance certificate email could not be sent:", error instanceof Error ? error.message : "Unknown error");
-      certificateEmailStatus = "failed";
-    }
-  }
-
-  return Response.json({ ...publicResult, certificateEmailStatus }, { status: 200 });
+  const certificateDelivery = await prisma.automatedEmailDelivery.findUnique({
+    where: {
+      registrationId_kind: {
+        registrationId: result.registrationId,
+        kind: "ATTENDANCE_CERTIFICATE",
+      },
+    },
+    select: { status: true },
+  });
+  const certificateEmailStatus = certificateDelivery?.status === "SENT"
+    ? "sent"
+    : certificateDelivery?.status === "FAILED"
+      ? "failed"
+      : certificateDelivery?.status === "PROCESSING"
+        ? "generating"
+        : certificateDelivery
+          ? "queued"
+          : "no_email";
+  return Response.json({ ...result, certificateEmailStatus }, { status: 200 });
 }

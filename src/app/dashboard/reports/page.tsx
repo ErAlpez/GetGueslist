@@ -24,8 +24,11 @@ function parseDate(value: string | undefined, endOfDay = false) {
 }
 
 export default async function ReportsPage({ searchParams }: ReportsPageProps) {
-  const { locale } = await getPreferences();
-  const context = await requireWorkspaceSection("reports");
+  const [{ locale }, context, params] = await Promise.all([
+    getPreferences(),
+    requireWorkspaceSection("reports"),
+    searchParams,
+  ]);
   const canViewBasicReports = workspaceHasFeature(context.subscription, "basic_reports");
   if (!canViewBasicReports) {
     return localizeNode((
@@ -44,7 +47,6 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
   const canViewCheckinActivity = workspaceHasFeature(context.subscription, "checkin_activity");
   const canExportCsv = workspaceHasFeature(context.subscription, "csv_exports");
   const canExportWorkspace = workspaceHasFeature(context.subscription, "workspace_exports");
-  const params = await searchParams;
   const prisma = getPrisma();
   const categories: AttendeeCategory[] = ["VIP", "SPEAKER", "SPONSOR", "ORGANIZER", "MEDIA", "GENERAL", "STAFF", "VOLUNTEER", "GUEST", "WALK_IN"];
   const category = categories.find((item) => item === params.category);

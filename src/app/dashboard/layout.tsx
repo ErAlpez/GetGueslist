@@ -3,6 +3,7 @@ import { AccountMenu } from "@/components/account-menu";
 import { AppSidebar } from "@/components/app-sidebar";
 import { DashboardActivityRefresh } from "@/components/dashboard-activity-refresh";
 import { DashboardLoadingContent } from "@/components/dashboard-loading-content";
+import { DashboardRouteProgress } from "@/components/dashboard-route-progress";
 import { DashboardMutationObserver } from "@/components/dashboard-mutation-observer";
 import { DashboardMotion } from "@/components/dashboard-motion";
 import { NotificationPopover } from "@/components/notification-popover";
@@ -40,6 +41,7 @@ async function DashboardShell({ children }: { children: ReactNode }) {
   return (
     <div className="app-shell" lang={locale}>
       <OfflineWorkspaceContext userId={context.user.id} workspaceId={context.workspace.id} />
+      <DashboardRouteProgress />
       <DashboardMotion />
       <DashboardActivityRefresh />
       <DashboardMutationObserver />

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { ArrowLeft, RotateCcw, Sparkles, TicketCheck, Trophy, Users } from "lucide-react";
 import { showToast, updateToast } from "@/components/toast-provider";
 import { postDashboardMutation } from "@/components/dashboard-mutation-request";
@@ -33,39 +33,18 @@ export function LiveRafflePicker({
   const [availableCount, setAvailableCount] = useState(initialEntries.length);
   const [displayName, setDisplayName] = useState(initialWinners[0]?.name ?? "Ready to draw");
   const [currentWinner, setCurrentWinner] = useState<RaffleWinner | null>(initialWinners[0] ?? null);
-  const [pendingWinner, setPendingWinner] = useState<RaffleWinner | null>(null);
-  const [spinning, setSpinning] = useState(false);
   const [error, setError] = useState("");
   const [isPending, startTransition] = useTransition();
-
-  useEffect(() => {
-    if (!spinning || !pendingWinner) return;
-
-    const rollNames = entries.map((entry) => entry.name);
-    const interval = window.setInterval(() => {
-      setDisplayName(rollNames.length ? rollNames[Math.floor(Math.random() * rollNames.length)] : "Drawing...");
-    }, 75);
-    const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 650 : 3800;
-    const timeout = window.setTimeout(() => {
-      setDisplayName(pendingWinner.name);
-      setCurrentWinner(pendingWinner);
-      setWinners((current) => [pendingWinner, ...current]);
-      setSpinning(false);
-      setPendingWinner(null);
-    }, duration);
-
-    return () => {
-      window.clearInterval(interval);
-      window.clearTimeout(timeout);
-    };
-  }, [entries, pendingWinner, spinning]);
+  const pendingRequestKeyRef = useRef<string | null>(null);
 
   function drawWinner() {
     setError("");
+    pendingRequestKeyRef.current ??= window.crypto.randomUUID();
     const toastId = showToast("Selecting a raffle winner...", "loading", { deduplicate: false });
     startTransition(async () => {
       const formData = new FormData();
       formData.set("eventId", eventId);
+      formData.set("idempotencyKey", pendingRequestKeyRef.current ?? "");
       let payload: unknown;
       try {
         payload = await postDashboardMutation("raffle-draw", formData);
@@ -100,12 +79,13 @@ export function LiveRafflePicker({
         drawnAt: payload.result.winner.drawnAt,
       };
 
+      pendingRequestKeyRef.current = null;
       const remainingEntries = entries.filter((entry) => entry.id !== winner.id);
       setEntries(remainingEntries);
       setAvailableCount(payload.result.remainingCount);
-      setPendingWinner(winner);
-      setDisplayName(remainingEntries[0]?.name ?? "Drawing...");
-      setSpinning(true);
+      setDisplayName(winner.name);
+      setCurrentWinner(winner);
+      setWinners((current) => [winner, ...current]);
       updateToast(toastId, "Raffle winner selected.", "success");
     });
   }
@@ -149,14 +129,12 @@ export function LiveRafflePicker({
       setWinners([]);
       setAvailableCount(checkedInCount);
       setCurrentWinner(null);
-      setPendingWinner(null);
       setDisplayName("Ready to draw");
-      setSpinning(false);
       updateToast(toastId, "Raffle reset.", "success");
     });
   }
 
-  const busy = isPending || spinning;
+  const busy = isPending;
 
   return (
     <main className="live-raffle">
@@ -174,9 +152,9 @@ export function LiveRafflePicker({
           <h1>Live Raffle</h1>
           <p className="live-raffle-description">One fair draw from your arrivals. Winners stay out of the pool until you reset.</p>
 
-          <div aria-live="polite" className={`raffle-slot${spinning ? " spinning" : ""}${currentWinner && !spinning ? " has-winner" : ""}`}>
-            <div className="raffle-slot-label">{spinning ? "Picking a winner..." : currentWinner ? "Latest winner" : "The next lucky guest is"}</div>
-            <div className="raffle-slot-name" key={spinning ? "spinning" : displayName}>{displayName}</div>
+          <div aria-live="polite" className={`raffle-slot${currentWinner ? " has-winner" : ""}`}>
+            <div className="raffle-slot-label">{currentWinner ? "Latest winner" : "The next lucky guest is"}</div>
+            <div className="raffle-slot-name" key={displayName}>{displayName}</div>
             <div className="raffle-slot-glow" aria-hidden="true" />
           </div>
 
@@ -190,7 +168,7 @@ export function LiveRafflePicker({
               type="button"
             >
               <Sparkles aria-hidden="true" size={17} />
-              {isPending ? "Selecting..." : spinning ? "Drawing..." : "Spin The Draw"}
+              {isPending ? "Selecting..." : "Spin The Draw"}
             </button>
             {winners.length > 0 && (
               <button className="live-raffle-reset" disabled={busy} onClick={resetRaffle} type="button">

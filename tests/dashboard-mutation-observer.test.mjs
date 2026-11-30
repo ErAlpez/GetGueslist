@@ -25,6 +25,12 @@ function loadObserver({ postMutation, toastEvents, routerEvents }) {
       updateToast: (...args) => toastEvents.push(["update", ...args]),
     },
     "@/components/dashboard-mutation-request": { postDashboardMutation: postMutation },
+    "@/lib/offline-checkin": {
+      clearOfflineCheckInQueue: () => {},
+    },
+    "@/lib/offline-venuguestpass": {
+      clearOfflineVenuGuestPassData: () => {},
+    },
   };
   const source = fs.readFileSync(path.join(root, "src/components/dashboard-mutation-observer.tsx"), "utf8");
   const output = ts.transpileModule(source, {

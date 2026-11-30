@@ -4,7 +4,10 @@ import { AutomatedEmailKind } from "@prisma/client";
 import { getPrisma } from "@/lib/prisma";
 import { workspaceHasFeature } from "@/lib/plan-features";
 import { createTicketToken } from "@/lib/tickets";
+import { generateAttendanceCertificate } from "@/lib/certificate";
+import { readEventLogo } from "@/lib/event-logo";
 import {
+  sendAttendanceCertificateEmail,
   sendAutomatedFollowupEmail,
   sendAutomatedReminderEmail,
 } from "@/lib/email";
@@ -207,11 +210,13 @@ async function processDelivery(id: string, now: Date): Promise<"sent" | "failed"
           ticket: { select: { id: true, displayId: true, status: true } },
           attendanceLogs: {
             where: { action: "CHECK_IN" },
-            select: { id: true },
+            select: { id: true, createdAt: true },
+            orderBy: { createdAt: "asc" },
             take: 1,
           },
           event: {
             include: {
+              settings: { select: { customBranding: true } },
               workspace: {
                 include: {
                   subscription: { include: { plan: true } },
@@ -227,7 +232,9 @@ async function processDelivery(id: string, now: Date): Promise<"sent" | "failed"
 
   const { registration } = delivery;
   const { event } = registration;
-  const expectedScheduledAt = getAutomatedFollowupScheduledAt(delivery.kind, event.startsAt, event.endsAt);
+  const expectedScheduledAt = delivery.kind === AutomatedEmailKind.ATTENDANCE_CERTIFICATE
+    ? delivery.scheduledAt
+    : getAutomatedFollowupScheduledAt(delivery.kind, event.startsAt, event.endsAt);
   if (delivery.scheduledAt.getTime() !== expectedScheduledAt.getTime()) {
     await prisma.automatedEmailDelivery.update({
       where: { id },
@@ -243,16 +250,22 @@ async function processDelivery(id: string, now: Date): Promise<"sent" | "failed"
     return "rescheduled";
   }
 
-  if (event.archivedAt || event.status === "DRAFT" || event.status === "CANCELLED") {
+  if (
+    delivery.kind !== AutomatedEmailKind.ATTENDANCE_CERTIFICATE &&
+    (event.archivedAt || event.status === "DRAFT" || event.status === "CANCELLED")
+  ) {
     await skipDelivery(id, "The event is no longer eligible for automated email.");
     return "skipped";
   }
 
   const subscription = event.workspace.subscription;
   if (
-    !subscription ||
-    !["ACTIVE", "TRIALING"].includes(subscription.status) ||
-    !workspaceHasFeature(subscription, "automated_followups")
+    delivery.kind !== AutomatedEmailKind.ATTENDANCE_CERTIFICATE &&
+    (
+      !subscription ||
+      !["ACTIVE", "TRIALING"].includes(subscription.status) ||
+      !workspaceHasFeature(subscription, "automated_followups")
+    )
   ) {
     await skipDelivery(id, "The workspace plan does not include automated follow-ups.");
     return "skipped";
@@ -274,12 +287,18 @@ async function processDelivery(id: string, now: Date): Promise<"sent" | "failed"
       await skipDelivery(id, "The event reminder is no longer timely.");
       return "skipped";
     }
-  } else if (
+  } else if (delivery.kind === AutomatedEmailKind.POST_EVENT_FOLLOWUP && (
     ticket.status !== "USED" ||
     registration.attendanceLogs.length === 0 ||
     now.getTime() - expectedScheduledAt.getTime() > followupLatenessLimit
-  ) {
+  )) {
     await skipDelivery(id, "The attendee is not eligible for a timely post-event follow-up.");
+    return "skipped";
+  } else if (
+    delivery.kind === AutomatedEmailKind.ATTENDANCE_CERTIFICATE &&
+    (ticket.status !== "USED" || registration.attendanceLogs.length === 0)
+  ) {
+    await skipDelivery(id, "The attendee must have a confirmed check-in before a certificate can be sent.");
     return "skipped";
   }
 
@@ -296,12 +315,31 @@ async function processDelivery(id: string, now: Date): Promise<"sent" | "failed"
         ticketId: ticket.displayId,
         ticketUrl: getPublicUrl(`/t/${encodeURIComponent(token)}`),
       });
-    } else {
+    } else if (delivery.kind === AutomatedEmailKind.POST_EVENT_FOLLOWUP) {
       await sendAutomatedFollowupEmail({
         to: attendeeEmail,
         guestName: `${registration.attendee.firstName} ${registration.attendee.lastName}`,
         eventName: event.name,
         feedbackUrl: getPublicUrl(`/feedback/${encodeURIComponent(token)}`),
+      });
+    } else {
+      const checkedInAt = registration.attendanceLogs[0]?.createdAt;
+      if (!checkedInAt) throw new Error("The confirmed check-in time is unavailable.");
+      const certificatePdf = await generateAttendanceCertificate({
+        attendeeName: `${registration.attendee.firstName} ${registration.attendee.lastName}`,
+        eventName: event.name,
+        eventStartsAt: event.startsAt,
+        eventEndsAt: event.endsAt,
+        checkedInAt,
+        timeZone: event.timezone,
+        eventLogo: readEventLogo(event.settings?.customBranding),
+      });
+      await sendAttendanceCertificateEmail({
+        to: attendeeEmail,
+        guestName: `${registration.attendee.firstName} ${registration.attendee.lastName}`,
+        eventName: event.name,
+        certificateUrl: getPublicUrl(`/t/${encodeURIComponent(token)}/certificate`),
+        certificatePdf,
       });
     }
   } catch (error) {
@@ -327,6 +365,13 @@ async function processDelivery(id: string, now: Date): Promise<"sent" | "failed"
   return "sent";
 }
 
+async function pruneExpiredCheckinRequests(now: Date) {
+  const result = await getPrisma().checkinRequest.deleteMany({
+    where: { expiresAt: { lt: now } },
+  });
+  return result.count;
+}
+
 async function claimDueDeliveries(now: Date) {
   const prisma = getPrisma();
   const staleLock = new Date(now.getTime() - 10 * 60 * 1000);
@@ -338,6 +383,10 @@ async function claimDueDeliveries(now: Date) {
       },
       {
         kind: AutomatedEmailKind.POST_EVENT_FOLLOWUP,
+        scheduledAt: { lte: now },
+      },
+      {
+        kind: AutomatedEmailKind.ATTENDANCE_CERTIFICATE,
         scheduledAt: { lte: now },
       },
     ],
@@ -385,6 +434,7 @@ async function claimDueDeliveries(now: Date) {
 
 export async function runAutomatedFollowups(now = new Date()) {
   const expiredManualSubscriptions = await expireManualPaddleSubscriptions(now);
+  const prunedCheckinRequests = await pruneExpiredCheckinRequests(now);
   const queued = await queueUpcomingDeliveries(now);
   const claimed = await claimDueDeliveries(now);
   let sent = 0;
@@ -402,6 +452,7 @@ export async function runAutomatedFollowups(now = new Date()) {
 
   return {
     expiredManualSubscriptions,
+    prunedCheckinRequests,
     queuedReminders: queued.reminders,
     queuedFollowups: queued.followups,
     sent,

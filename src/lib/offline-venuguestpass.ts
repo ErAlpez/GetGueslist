@@ -4,6 +4,13 @@ export const offlineVenuGuestPassCacheKey = "venguestpass-offline-guestlist-v1";
 export const offlineVenuGuestPassQueueKey = "venguestpass-offline-guestlist-queue-v1";
 export const offlineVenuGuestPassIdentityKey = "venguestpass-offline-identity-v1";
 
+export function clearOfflineVenuGuestPassData() {
+  if (typeof window === "undefined") return;
+  window.localStorage.removeItem(offlineVenuGuestPassCacheKey);
+  window.localStorage.removeItem(offlineVenuGuestPassIdentityKey);
+  window.localStorage.removeItem(offlineVenuGuestPassQueueKey);
+}
+
 export type OfflineGuestRegistrationDraft = {
   id: string;
   userId: string;

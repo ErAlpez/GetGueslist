@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import type { WorkspaceRole } from "@prisma/client";
 import {
   BarChart3,
@@ -40,6 +40,13 @@ const workspaceNavigation = [
   { label: "Settings", href: "/dashboard/settings", section: "settings", icon: Settings2 },
 ] as const;
 
+const intentPrefetchRoutes = new Set([
+  "/dashboard/attendees",
+  "/dashboard/tickets",
+  "/dashboard/check-in",
+  "/dashboard/reports",
+]);
+
 export function AppSidebar({
   canContactSupport,
   isSuperAdmin,
@@ -52,22 +59,30 @@ export function AppSidebar({
   workspaceRole: WorkspaceRole;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
   const { t } = usePreferences();
   const [collapsed, setCollapsed] = useState(false);
-  const [prefetchedRoutes, setPrefetchedRoutes] = useState<Set<string>>(() => new Set());
+  const [pendingNavigation, setPendingNavigation] = useState<{ fromPath: string; href: string } | null>(null);
+  if (pendingNavigation && pendingNavigation.fromPath !== pathname) setPendingNavigation(null);
+  const pendingHref = pendingNavigation?.fromPath === pathname ? pendingNavigation.href : null;
+  const prefetchedRoutes = useRef(new Set<string>());
   const navRef = useRef<HTMLElement>(null);
   const indicatorRef = useRef<HTMLSpanElement>(null);
   const collapseLabel = t(collapsed ? "Expand sidebar" : "Collapse sidebar");
   const visibleNavigation = navigation.filter(({ section }) => workspaceRoleCanAccessSection(workspaceRole, section));
   const visibleWorkspaceNavigation = workspaceNavigation.filter(({ section }) => workspaceRoleCanAccessSection(workspaceRole, section));
+  const adminPlansHref = "/dashboard/admin/plans";
+  const adminPlansActive = pathname.startsWith(adminPlansHref);
+  const adminPlansPending = pendingHref === adminPlansHref;
 
   function prefetchOnIntent(href: string) {
-    setPrefetchedRoutes((current) => {
-      if (current.has(href)) return current;
-      const next = new Set(current);
-      next.add(href);
-      return next;
-    });
+    if (!intentPrefetchRoutes.has(href) || prefetchedRoutes.current.has(href)) return;
+    prefetchedRoutes.current.add(href);
+    router.prefetch(href);
+  }
+
+  function markNavigationPending(href: string) {
+    if (href !== pathname) setPendingNavigation({ fromPath: pathname, href });
   }
 
   useLayoutEffect(() => {
@@ -78,7 +93,9 @@ export function AppSidebar({
     const indicatorElement = indicator;
 
     function updateIndicator() {
-      const activeLink = navigationElement.querySelector<HTMLElement>(".app-nav-link.active");
+      const activeLink =
+        navigationElement.querySelector<HTMLElement>(".app-nav-link.is-pending") ??
+        navigationElement.querySelector<HTMLElement>(".app-nav-link.active");
       if (!activeLink) {
         indicatorElement.style.opacity = "0";
         return;
@@ -101,7 +118,7 @@ export function AppSidebar({
       observer?.disconnect();
       window.removeEventListener("resize", updateIndicator);
     };
-  }, [pathname, collapsed, t]);
+  }, [pathname, collapsed, pendingHref, t]);
 
   return (
     <aside className={`app-sidebar${collapsed ? " is-collapsed" : ""}`}>
@@ -111,9 +128,7 @@ export function AppSidebar({
           className="app-brand"
           data-tooltip={collapsed ? t("VenuGuestPass home") : undefined}
           href="/dashboard"
-          onFocus={() => prefetchOnIntent("/dashboard")}
-          onPointerEnter={() => prefetchOnIntent("/dashboard")}
-          prefetch={prefetchedRoutes.has("/dashboard") ? true : "auto"}
+          prefetch="auto"
         >
           <BrandMark /><span className="app-brand-name">VenuGuestPass</span>
         </Link>
@@ -135,17 +150,20 @@ export function AppSidebar({
             <span className="app-nav-label">{t("WORKSPACE")}</span>
             {visibleNavigation.map(({ label, href, icon: Icon }) => {
               const active = pathname === href || (href !== "/dashboard" && pathname.startsWith(`${href}/`));
+              const pending = pendingHref === href;
               return (
                 <Link
+                  aria-busy={pending || undefined}
                   aria-current={active ? "page" : undefined}
                   aria-label={t(label)}
-                  className={`app-nav-link${active ? " active" : ""}`}
+                  className={`app-nav-link${active || pending ? " active" : ""}${pending ? " is-pending" : ""}`}
                   data-tooltip={collapsed ? t(label) : undefined}
                   href={href}
                   key={href}
+                  onNavigate={() => markNavigationPending(href)}
                   onFocus={() => prefetchOnIntent(href)}
                   onPointerEnter={() => prefetchOnIntent(href)}
-                  prefetch={prefetchedRoutes.has(href) ? true : "auto"}
+                  prefetch="auto"
                 >
                   <Icon size={16} strokeWidth={1.8} /><span>{t(label)}</span>
                 </Link>
@@ -158,17 +176,20 @@ export function AppSidebar({
             <span className="app-nav-label app-nav-label-spaced">{t("MANAGE")}</span>
             {visibleWorkspaceNavigation.map(({ label, href, icon: Icon }) => {
               const active = pathname === href;
+              const pending = pendingHref === href;
               return (
                 <Link
+                  aria-busy={pending || undefined}
                   aria-current={active ? "page" : undefined}
                   aria-label={t(label)}
-                  className={`app-nav-link${active ? " active" : ""}`}
+                  className={`app-nav-link${active || pending ? " active" : ""}${pending ? " is-pending" : ""}`}
                   data-tooltip={collapsed ? t(label) : undefined}
                   href={href}
                   key={href}
+                  onNavigate={() => markNavigationPending(href)}
                   onFocus={() => prefetchOnIntent(href)}
                   onPointerEnter={() => prefetchOnIntent(href)}
-                  prefetch={prefetchedRoutes.has(href) ? true : "auto"}
+                  prefetch="auto"
                 >
                   <Icon size={16} strokeWidth={1.8} /><span>{t(label)}</span>
                 </Link>
@@ -180,14 +201,14 @@ export function AppSidebar({
           <>
             <span className="app-nav-label app-nav-label-spaced">{t("PLATFORM")}</span>
             <Link
-              aria-current={pathname.startsWith("/dashboard/admin/plans") ? "page" : undefined}
+              aria-busy={adminPlansPending || undefined}
+              aria-current={adminPlansActive ? "page" : undefined}
               aria-label={t("Plan management")}
-              className={`app-nav-link${pathname.startsWith("/dashboard/admin/plans") ? " active" : ""}`}
+              className={`app-nav-link${adminPlansActive || adminPlansPending ? " active" : ""}${adminPlansPending ? " is-pending" : ""}`}
               data-tooltip={collapsed ? t("Plan management") : undefined}
-              href="/dashboard/admin/plans"
-              onFocus={() => prefetchOnIntent("/dashboard/admin/plans")}
-              onPointerEnter={() => prefetchOnIntent("/dashboard/admin/plans")}
-              prefetch={prefetchedRoutes.has("/dashboard/admin/plans") ? true : "auto"}
+              href={adminPlansHref}
+              onNavigate={() => markNavigationPending(adminPlansHref)}
+              prefetch="auto"
             >
               <LockKeyhole size={16} strokeWidth={1.8} /><span>{t("Plan management")}</span>
             </Link>

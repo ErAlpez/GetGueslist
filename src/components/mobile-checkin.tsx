@@ -3,12 +3,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Html5Qrcode } from "html5-qrcode";
-import { Camera, Check, LoaderCircle, LogOut, Pause, ShieldCheck, X } from "lucide-react";
+import { Camera, Check, LoaderCircle, LogOut, Pause, ShieldCheck, Volume2, VolumeX, X } from "lucide-react";
 import { localizeNode } from "@/lib/localization";
-import { queueOfflineCheckIn, readOfflineQueue, syncOfflineCheckIns } from "@/lib/offline-checkin";
-import { endMobileCheckIn, pairMobileCheckIn, validateCheckIn } from "@/lib/api";
+import { OfflineCheckInQueue } from "@/components/offline-checkin-queue";
+import { queueOfflineCheckIn } from "@/lib/offline-checkin";
+import { createCheckInId, endMobileCheckIn, pairMobileCheckIn, validateCheckInWithRetry } from "@/lib/api";
 import { BrandMark } from "@/components/brand-mark";
 import { showToast, updateToast } from "@/components/toast-provider";
+import { useCheckInFeedback } from "@/components/use-check-in-feedback";
 import "./mobile-checkin.css";
 
 type CheckInResult = {
@@ -24,13 +26,15 @@ type CheckInResult = {
     | "ticket_unavailable"
     | "expired"
     | "invalid_request"
+    | "idempotency_conflict"
     | "unauthorized"
     | "forbidden";
   message?: string;
   attendeeName?: string;
   eventName?: string;
   checkpointName?: string;
-  certificateEmailStatus?: "sent" | "failed" | "no_email" | "unavailable";
+  checkedInAt?: string;
+  certificateEmailStatus?: "queued" | "generating" | "sent" | "failed" | "no_email";
 };
 
 type CheckpointOption = {
@@ -57,20 +61,43 @@ function responseMessage(payload: CheckInResult) {
   }
   if (payload.result === "checked_in") {
     const checkedIn = `Checked in${payload.attendeeName ? `: ${payload.attendeeName}` : "."}`;
-    if (payload.certificateEmailStatus === "failed") return `${checkedIn} Certificate email failed; the guest can download it from their ticket page.`;
-    if (payload.certificateEmailStatus === "no_email") return `${checkedIn} No email is saved; the guest can download the certificate from their ticket page.`;
-    if (payload.certificateEmailStatus === "unavailable") return `${checkedIn} A certificate could not be generated for this name; please contact the organizer.`;
-    if (payload.certificateEmailStatus === "sent") return `${checkedIn} Certificate emailed.`;
-    return checkedIn;
+    const checkedInAt = payload.checkedInAt
+      ? ` at ${new Date(payload.checkedInAt).toLocaleTimeString()}`
+      : "";
+    const certificateStatus = payload.certificateEmailStatus === "queued"
+      ? " Certificate queued for delivery."
+      : payload.certificateEmailStatus === "generating"
+        ? " Certificate is being generated and sent."
+        : payload.certificateEmailStatus === "failed"
+          ? " Certificate delivery failed; the guest can download it from their ticket page."
+          : payload.certificateEmailStatus === "no_email"
+            ? " No email is saved; the guest can download the certificate from their ticket page."
+            : payload.certificateEmailStatus === "sent"
+              ? " Certificate emailed."
+              : "";
+    return `${checkedIn}${checkedInAt}.${certificateStatus}`;
   }
-  if (payload.result === "already_checked_in") return `${payload.attendeeName ?? "This guest"} is already checked in.`;
+  if (payload.result === "already_checked_in") {
+    const time = payload.checkedInAt ? ` at ${new Date(payload.checkedInAt).toLocaleTimeString()}` : "";
+    return `${payload.attendeeName ?? "This guest"} was already checked in${time}.`;
+  }
   return payload.message ?? "This ticket could not be checked in.";
 }
 
-function MobileCheckinScanner({ eventId, checkpoints }: { eventId: string; checkpoints: CheckpointOption[] }) {
+function MobileCheckinScanner({
+  eventId,
+  checkpoints,
+  queueOwnerKey,
+}: {
+  eventId: string;
+  checkpoints: CheckpointOption[];
+  queueOwnerKey: string;
+}) {
   const router = useRouter();
+  const { muted, toggleMuted, notify } = useCheckInFeedback();
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const processingRef = useRef(false);
+  const lastScanRef = useRef<{ key: string; at: number } | null>(null);
   const resumeTimerRef = useRef<number | null>(null);
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraStarting, setCameraStarting] = useState(false);
@@ -78,8 +105,8 @@ function MobileCheckinScanner({ eventId, checkpoints }: { eventId: string; check
   const [checkpointId, setCheckpointId] = useState("");
   const [blocked, setBlocked] = useState(false);
   const [error, setError] = useState("");
-  const [queuedCount, setQueuedCount] = useState(() => typeof window === "undefined" ? 0 : readOfflineQueue().length);
   const [result, setResult] = useState<{ success: boolean; message: string } | null>(null);
+  const [retrying, setRetrying] = useState(false);
   const activeCheckpointId = checkpoints.some((checkpoint) => checkpoint.id === checkpointId) ? checkpointId : "";
   const cameraStartingRef = useRef(false);
   const mountedRef = useRef(false);
@@ -87,7 +114,7 @@ function MobileCheckinScanner({ eventId, checkpoints }: { eventId: string; check
   const finishScan = useCallback((message: string, success: boolean, shouldResume: boolean) => {
     setChecking(false);
     setResult({ success, message });
-    if (success && "vibrate" in navigator) navigator.vibrate(70);
+    notify(success);
     if (!shouldResume) return;
 
     resumeTimerRef.current = window.setTimeout(() => {
@@ -98,24 +125,66 @@ function MobileCheckinScanner({ eventId, checkpoints }: { eventId: string; check
         processingRef.current = false;
         setResult(null);
       }
-    }, success ? 900 : 1700);
-  }, []);
+    }, success ? 1500 : 1700);
+  }, [notify]);
 
   const handleScan = useCallback(async (decodedText: string) => {
     if (processingRef.current) return;
+    const token = extractToken(decodedText);
+    const scanKey = `${activeCheckpointId}\0${token}`;
+    if (lastScanRef.current?.key === scanKey && Date.now() - lastScanRef.current.at < 3_000) return;
+    lastScanRef.current = { key: scanKey, at: Date.now() };
     processingRef.current = true;
     scannerRef.current?.pause(true);
     setError("");
     setChecking(true);
+    setRetrying(false);
     const toastId = showToast(activeCheckpointId ? "Claiming checkpoint..." : "Checking in...");
+    const idempotencyKey = createCheckInId();
+
+    const queueUnconfirmedScan = (message: string) => {
+      queueOfflineCheckIn({
+        queueId: createCheckInId(),
+        idempotencyKey,
+        ownerKey: queueOwnerKey,
+        eventId,
+        token,
+        deviceId: `mobile-${eventId}`,
+        queuedAt: new Date().toISOString(),
+      });
+      updateToast(toastId, message, "error");
+      finishScan(message, false, true);
+    };
 
     try {
-      const response = await validateCheckIn({
+      const response = await validateCheckInWithRetry({
         eventId,
-        token: extractToken(decodedText),
+        token,
+        idempotencyKey,
         ...(activeCheckpointId ? { checkpointId: activeCheckpointId } : {}),
+      }, () => {
+        setRetrying(true);
+        updateToast(toastId, "Couldn’t confirm. Retrying with the same scan key...", "loading");
       });
       const payload = await response.json() as CheckInResult;
+      if (response.status >= 500 || response.status === 408 || response.status === 429) {
+        if (activeCheckpointId) {
+          const message = "Couldn’t confirm this checkpoint claim. No claim is shown as complete; reconnect and retry.";
+          updateToast(toastId, message, "error");
+          finishScan(message, false, true);
+        } else {
+          try {
+            queueUnconfirmedScan("Not confirmed. This scan is pending server confirmation.");
+          } catch (queueError) {
+            const message = queueError instanceof Error
+              ? `Couldn’t confirm or save this scan: ${queueError.message}`
+              : "Couldn’t confirm or save this scan. Keep the ticket available and retry online.";
+            updateToast(toastId, message, "error");
+            finishScan(message, false, true);
+          }
+        }
+        return;
+      }
       if (payload.result === "checked_in" || payload.result === "claimed") router.refresh();
       if (response.status === 401 || response.status === 403) {
         updateToast(toastId, payload.message ?? "This phone no longer has access to check in.", "error");
@@ -138,15 +207,20 @@ function MobileCheckinScanner({ eventId, checkpoints }: { eventId: string; check
         updateToast(toastId, message, "error");
         finishScan(message, false, true);
       } else {
-        const token = extractToken(decodedText);
-        const deviceId = `mobile-${eventId}`;
-        queueOfflineCheckIn({ eventId, token, deviceId, queuedAt: new Date().toISOString() });
-        const message = "You’re offline. This scan was queued and will sync automatically.";
-        updateToast(toastId, message, "success");
-        finishScan(message, false, true);
+        try {
+          queueUnconfirmedScan("Not confirmed. This scan is pending server confirmation.");
+        } catch (queueError) {
+          const message = queueError instanceof Error
+            ? `Couldn’t confirm or save this scan: ${queueError.message}`
+            : "Couldn’t confirm or save this scan. Keep the ticket available and retry online.";
+          updateToast(toastId, message, "error");
+          finishScan(message, false, true);
+        }
       }
+    } finally {
+      setRetrying(false);
     }
-  }, [activeCheckpointId, eventId, finishScan, router]);
+  }, [activeCheckpointId, eventId, finishScan, queueOwnerKey, router]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -182,18 +256,6 @@ function MobileCheckinScanner({ eventId, checkpoints }: { eventId: string; check
       }
     };
   }, []);
-
-  useEffect(() => {
-    const deviceId = `mobile-${eventId}`;
-    const sync = () => {
-      void syncOfflineCheckIns(deviceId).then((synced) => {
-        if (synced > 0) setQueuedCount(readOfflineQueue().length);
-      });
-    };
-    window.addEventListener("online", sync);
-    sync();
-    return () => window.removeEventListener("online", sync);
-  }, [eventId]);
 
   async function startCamera() {
     if (cameraStartingRef.current || cameraActive || blocked) return;
@@ -324,7 +386,21 @@ function MobileCheckinScanner({ eventId, checkpoints }: { eventId: string; check
           {cameraActive && <p className="mobile-checkin-mode-hint">Pause the camera before changing scan mode or checkpoint.</p>}
         </>
       )}
+      <button
+        aria-pressed={!muted}
+        className="mobile-checkin-sound-toggle"
+        onClick={toggleMuted}
+        type="button"
+      >
+        {muted ? <VolumeX aria-hidden="true" size={16} /> : <Volume2 aria-hidden="true" size={16} />}
+        {muted ? "Enable scan sounds" : "Mute scan sounds"}
+      </button>
       <div className="mobile-checkin-camera" id="mobile-checkin-reader" />
+      <OfflineCheckInQueue
+        deviceId={`mobile-${eventId}`}
+        eventId={eventId}
+        ownerKey={queueOwnerKey}
+      />
       {error && <p aria-live="polite" className="mobile-checkin-message mobile-checkin-error">{error}</p>}
       {result && (
         <p aria-live="polite" className={`mobile-checkin-message ${result.success ? "mobile-checkin-success" : "mobile-checkin-warning"}`}>
@@ -332,8 +408,7 @@ function MobileCheckinScanner({ eventId, checkpoints }: { eventId: string; check
           {result.message}
         </p>
       )}
-      {queuedCount > 0 && <p aria-live="polite" className="mobile-checkin-message mobile-checkin-warning">Offline queue: {queuedCount} scan{queuedCount === 1 ? "" : "s"} waiting to sync.</p>}
-      {checking && <p className="mobile-checkin-progress"><LoaderCircle aria-hidden="true" className="spin" size={16} /> Checking ticket…</p>}
+      {checking && <p aria-live="polite" className="mobile-checkin-progress"><LoaderCircle aria-hidden="true" className="spin" size={16} /> {retrying ? "Couldn’t confirm. Retrying…" : "Checking ticket…"}</p>}
       {blocked ? (
         <p className="mobile-checkin-message mobile-checkin-error">Ask the event admin to pair this phone again.</p>
       ) : (
@@ -427,7 +502,7 @@ export function MobileCheckinSession({
         </div>
         <p className="mobile-checkin-expiry"><time dateTime={expiresAt}>Temporary access · valid for up to 12 hours</time></p>
         {error && <p aria-live="polite" className="mobile-checkin-message mobile-checkin-error">{error}</p>}
-        <MobileCheckinScanner checkpoints={checkpoints} eventId={eventId} />
+        <MobileCheckinScanner checkpoints={checkpoints} eventId={eventId} queueOwnerKey={`mobile:event:${eventId}`} />
       </section>
     </main>
   ), "en");

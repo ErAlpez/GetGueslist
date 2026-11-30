@@ -4,6 +4,8 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { showToast, updateToast } from "@/components/toast-provider";
 import { postDashboardMutation } from "@/components/dashboard-mutation-request";
+import { clearOfflineCheckInQueue } from "@/lib/offline-checkin";
+import { clearOfflineVenuGuestPassData } from "@/lib/offline-venuguestpass";
 
 const successMessages: Record<string, string> = {
   "attendee-register": "Guest added and ticket created.",
@@ -118,6 +120,10 @@ export function DashboardMutationObserver() {
             successMessage(operation, "result" in payload ? payload.result : null),
             "success",
           );
+          if (operation === "workspace-switch") {
+            clearOfflineCheckInQueue();
+            clearOfflineVenuGuestPassData();
+          }
           if (target.origin === window.location.origin) {
             const destination = `${target.pathname}${target.search}${target.hash}`;
             const currentLocation = `${window.location.pathname}${window.location.search}${window.location.hash}`;

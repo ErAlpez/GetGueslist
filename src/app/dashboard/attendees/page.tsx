@@ -30,11 +30,13 @@ function formatRegistrationAnswer(value: unknown) {
 }
 
 export default async function AttendeesPage({ searchParams }: AttendeesPageProps) {
-  const { locale } = await getPreferences();
-  const context = await requireWorkspaceSection("attendees");
+  const [{ locale }, context, params] = await Promise.all([
+    getPreferences(),
+    requireWorkspaceSection("attendees"),
+    searchParams,
+  ]);
   const canManageAttendees = workspaceRoleHasPermission(context.membership.role, "attendees.manage");
   const canManageEvents = workspaceRoleHasPermission(context.membership.role, "events.manage");
-  const params = await searchParams;
   const query = params.q?.trim() ?? "";
   const canFilterAttendees = workspaceHasFeature(context.subscription, "guestlist_filters");
   const canExportCsv = workspaceHasFeature(context.subscription, "csv_exports");
@@ -90,10 +92,7 @@ export default async function AttendeesPage({ searchParams }: AttendeesPageProps
       },
     } : {}),
   };
-  const totalCount = dateRangeError ? 0 : await prisma.eventRegistration.count({ where: registrationWhere });
-  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
-  const currentPage = Math.min(page, totalPages);
-  const registrations = dateRangeError ? [] : await prisma.eventRegistration.findMany({
+  const findRegistrations = (pageNumber: number) => prisma.eventRegistration.findMany({
     where: registrationWhere,
     include: {
       attendee: true,
@@ -114,9 +113,24 @@ export default async function AttendeesPage({ searchParams }: AttendeesPageProps
       },
     },
     orderBy: { registeredAt: "desc" },
-    skip: (currentPage - 1) * pageSize,
+    skip: (pageNumber - 1) * pageSize,
     take: pageSize,
   });
+  let totalCount = 0;
+  let requestedRegistrations: Awaited<ReturnType<typeof findRegistrations>> = [];
+  if (!dateRangeError) {
+    [totalCount, requestedRegistrations] = await Promise.all([
+      prisma.eventRegistration.count({ where: registrationWhere }),
+      findRegistrations(page),
+    ]);
+  }
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const registrations = dateRangeError
+    ? []
+    : currentPage === page
+      ? requestedRegistrations
+      : await findRegistrations(currentPage);
 
   function attendeesHref(nextPage?: number, includeEvent = true) {
     const search = new URLSearchParams();

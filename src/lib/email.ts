@@ -74,7 +74,7 @@ export async function sendAuthEmail({ to, subject, url, message }: AuthEmail) {
 
   if (!apiKey || !from) {
     if (process.env.NODE_ENV === "development") {
-      console.info(`[VenuGuestPass email preview] ${subject} for ${to}: ${url}`);
+      console.info("[VenuGuestPass email preview] Email delivery is disabled in development.");
       return;
     }
 
@@ -99,7 +99,7 @@ export async function sendSignInOTPEmail(to: string, otp: string) {
 
   if (!apiKey || !from) {
     if (process.env.NODE_ENV === "development") {
-      console.info(`[VenuGuestPass sign-in code preview] ${to}: ${otp}`);
+      console.info("[VenuGuestPass sign-in code preview] Sign-in email delivery is disabled in development.");
       return;
     }
 
@@ -224,7 +224,7 @@ export async function sendFeedbackEmail({ rating, message, email, workspaceName 
 
   if (!apiKey || !from) {
     if (process.env.NODE_ENV === "development") {
-      console.info(`[VenuGuestPass feedback preview] ${rating}/5 from ${email} (${workspaceName}): ${message}`);
+      console.info("[VenuGuestPass feedback preview] Feedback email delivery is disabled in development.");
       return;
     }
 

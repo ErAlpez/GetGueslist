@@ -89,6 +89,7 @@ enum AttendanceAction {
 enum AutomatedEmailKind {
   PRE_EVENT_REMINDER
   POST_EVENT_FOLLOWUP
+  ATTENDANCE_CERTIFICATE
 }
 
 enum AutomatedEmailStatus {
@@ -233,6 +234,7 @@ model Workspace {
   platformReviews       PlatformReview[]
   invitations           WorkspaceInvitation[]
   checkinDevices        CheckinDevice[]
+  checkinRequests       CheckinRequest[]
   mobileCheckinAccesses MobileCheckinAccess[]
   files                 WorkspaceFile[]
   backgroundJobs        BackgroundJob[]
@@ -457,6 +459,8 @@ model Event {
   attendanceLogs        AttendanceLog[]
   checkpoints           EventCheckpoint[]
   raffleDraws           RaffleDraw[]
+  raffleDrawRequests    RaffleDrawRequest[]
+  checkinRequests       CheckinRequest[]
   feedback              EventFeedback[]
   checkinDevices        CheckinDevice[]
   mobileCheckinAccesses MobileCheckinAccess[]
@@ -735,6 +739,40 @@ model RaffleDraw {
 
   @@unique([eventId, registrationId])
   @@index([eventId, createdAt])
+}
+
+model RaffleDrawRequest {
+  id                    String   @id @default(cuid())
+  eventId               String
+  idempotencyKey        String
+  requestHash           String
+  winnerRegistrationId  String
+  remainingCount        Int
+  drawnAt               DateTime
+  createdAt             DateTime @default(now())
+  event                 Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, idempotencyKey])
+  @@index([eventId, createdAt])
+}
+
+model CheckinRequest {
+  id             String   @id @default(cuid())
+  workspaceId    String
+  eventId        String
+  idempotencyKey String
+  requestHash    String
+  result         String
+  registrationId String
+  checkpointId   String?
+  occurredAt     DateTime
+  expiresAt      DateTime
+  createdAt      DateTime @default(now())
+  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  event          Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, idempotencyKey])
+  @@index([expiresAt])
 }
 
 model CheckinDevice {

@@ -1,5 +1,17 @@
 export type JsonObject = Record<string, unknown>;
 
+export function createCheckInId() {
+  const cryptoApi = globalThis.crypto;
+  if (!cryptoApi?.getRandomValues) throw new Error("Secure random IDs are unavailable in this browser.");
+  if (typeof cryptoApi.randomUUID === "function") return cryptoApi.randomUUID();
+
+  const bytes = cryptoApi.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
 export async function apiRequest(path: string, init?: RequestInit): Promise<Response> {
   return fetch(path, init);
 }
@@ -28,6 +40,34 @@ export async function apiPost<T>(path: string, body: JsonObject, init: RequestIn
 
 export function validateCheckIn(body: JsonObject, init: RequestInit = {}): Promise<Response> {
   return apiPostResponse("/api/check-in/validate", body, init);
+}
+
+export async function validateCheckInWithRetry(
+  body: JsonObject,
+  onRetry?: () => void,
+): Promise<Response> {
+  const retryDelays = [300, 800];
+
+  for (let attempt = 0; attempt <= retryDelays.length; attempt += 1) {
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      throw new Error("The device is offline.");
+    }
+
+    try {
+      const response = await apiPostResponse("/api/check-in/validate", body, {
+        signal: AbortSignal.timeout(6_000),
+        cache: "no-store",
+      });
+      if (response.status < 500 || attempt === retryDelays.length) return response;
+    } catch (error) {
+      if (attempt === retryDelays.length) throw error;
+    }
+
+    onRetry?.();
+    await new Promise((resolve) => setTimeout(resolve, retryDelays[attempt]));
+  }
+
+  throw new Error("The check-in could not be confirmed.");
 }
 
 export function searchCheckIns(eventId: string, query: string, init: RequestInit = {}): Promise<Response> {
@@ -61,7 +101,7 @@ export function revokeScannerAccess(accessId: string): Promise<Response> {
 }
 
 export function syncOfflineCheckIn(body: JsonObject): Promise<Response> {
-  return apiPostResponse("/api/check-in/validate", body);
+  return validateCheckInWithRetry(body);
 }
 
 export function syncOfflineGuest(body: JsonObject): Promise<Response> {

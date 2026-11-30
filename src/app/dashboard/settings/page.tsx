@@ -12,8 +12,10 @@ import { localizeNode } from "@/lib/localization";
 import "../plain-heading.css";
 
 export default async function SettingsPage() {
-  const { locale } = await getPreferences();
-  const context = await requireWorkspaceSection("settings");
+  const [{ locale }, context] = await Promise.all([
+    getPreferences(),
+    requireWorkspaceSection("settings"),
+  ]);
   const canManageWorkspace = workspaceRoleHasPermission(context.membership.role, "workspace.manage");
   const canEditWorkspaceSettings = canManageWorkspace && workspaceHasFeature(context.subscription, "workspace_settings");
   const prisma = getPrisma();

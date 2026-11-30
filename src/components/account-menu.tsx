@@ -12,11 +12,10 @@ import { switchDemoRoleAction } from "@/app/dashboard/demo-role/actions";
 import { switchDemoPlanAction } from "@/app/dashboard/demo-plan/actions";
 import { switchWorkspaceAction } from "@/app/dashboard/workspaces/actions";
 import {
-  offlineVenuGuestPassCacheKey,
-  offlineVenuGuestPassIdentityKey,
-  offlineVenuGuestPassQueueKey,
+  clearOfflineVenuGuestPassData,
   readOfflineGuestQueue,
 } from "@/lib/offline-venuguestpass";
+import { clearOfflineCheckInQueue, countPendingOfflineCheckIns } from "@/lib/offline-checkin";
 import { workspaceRoleDetails } from "@/lib/workspace-roles";
 import "./account-tooltip.css";
 
@@ -93,7 +92,11 @@ export function AccountMenu({
       } catch (error) {
         console.error("Offline guest registration queue could not be checked before sign out.", error);
         setError(t("Could not verify the offline guest queue. Reconnect and sync before signing out."));
-        if (!window.confirm(t("There may be guest registrations waiting to sync. Sign out anyway?"))) return;
+        if (!window.confirm(t("There may be guest registrations waiting to sync. Sign out anyway?"))) {
+          signingOutRef.current = false;
+          setSigningOut(false);
+          return;
+        }
         pendingOfflineGuests = 0;
         setError("");
       }
@@ -101,18 +104,35 @@ export function AccountMenu({
         pendingOfflineGuests > 0 &&
         !window.confirm(`There are ${pendingOfflineGuests} guest registration(s) waiting to sync. Signing out will remove them from this device. Continue?`)
       ) {
+        signingOutRef.current = false;
+        setSigningOut(false);
+        return;
+      }
+      let pendingOfflineCheckIns = 0;
+      try {
+        pendingOfflineCheckIns = countPendingOfflineCheckIns();
+      } catch (storageError) {
+        console.error("Offline check-in queue could not be checked before sign out.", storageError);
+      }
+      if (
+        pendingOfflineCheckIns > 0 &&
+        !window.confirm(`There are ${pendingOfflineCheckIns} check-in(s) waiting for server confirmation. Signing out will remove them from this device. Continue?`)
+      ) {
+        signingOutRef.current = false;
+        setSigningOut(false);
         return;
       }
 
       const result = await authClient.signOut();
       if (result.error) {
+        signingOutRef.current = false;
+        setSigningOut(false);
         setError(t("Sign out failed. Please try again."));
         return;
       }
       try {
-        window.localStorage.removeItem(offlineVenuGuestPassCacheKey);
-        window.localStorage.removeItem(offlineVenuGuestPassIdentityKey);
-        window.localStorage.removeItem(offlineVenuGuestPassQueueKey);
+        clearOfflineCheckInQueue();
+        clearOfflineVenuGuestPassData();
       } catch (storageError) {
         console.error("Offline guest data could not be cleared during sign out.", storageError);
         setError(t("Signed out, but offline guest data could not be cleared from this device."));

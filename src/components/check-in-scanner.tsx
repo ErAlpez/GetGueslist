@@ -4,14 +4,16 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from
 import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Html5QrcodeScanner } from "html5-qrcode";
-import { AlertTriangle, ArrowRight, Check, ChevronDown, LoaderCircle, Search, ScanLine, X } from "lucide-react";
+import { AlertTriangle, ArrowRight, Check, ChevronDown, LoaderCircle, Search, ScanLine, Volume2, VolumeX, X } from "lucide-react";
 import { usePreferences } from "@/components/preferences-provider";
 import { CheckInEventSwitcher, type CheckInEventOption } from "@/components/check-in-event-switcher";
 import { NfcCheckIn } from "@/components/nfc-checkin";
+import { OfflineCheckInQueue } from "@/components/offline-checkin-queue";
 import { localizeNode } from "@/lib/localization";
-import { queueOfflineCheckIn, readOfflineQueue, syncOfflineCheckIns } from "@/lib/offline-checkin";
-import { searchCheckIns, validateCheckIn } from "@/lib/api";
+import { queueOfflineCheckIn } from "@/lib/offline-checkin";
+import { createCheckInId, searchCheckIns, validateCheckInWithRetry } from "@/lib/api";
 import { showToast, updateToast } from "@/components/toast-provider";
+import { useCheckInFeedback } from "@/components/use-check-in-feedback";
 
 type CheckInResult = {
   result:
@@ -25,7 +27,10 @@ type CheckInResult = {
     | "invalid_ticket"
     | "ticket_unavailable"
     | "expired"
+    | "event_unavailable"
     | "invalid_request"
+    | "pending"
+    | "idempotency_conflict"
     | "unauthorized"
     | "forbidden";
   message?: string;
@@ -33,7 +38,7 @@ type CheckInResult = {
   eventName?: string;
   checkpointName?: string;
   checkedInAt?: string;
-  certificateEmailStatus?: "sent" | "failed" | "no_email" | "unavailable";
+  certificateEmailStatus?: "queued" | "generating" | "sent" | "failed" | "no_email";
 };
 
 type CheckpointOption = {
@@ -72,17 +77,6 @@ function extractToken(value: string) {
   return value.trim();
 }
 
-function createDeviceId() {
-  if (typeof window.crypto.randomUUID === "function") return window.crypto.randomUUID();
-
-  const bytes = window.crypto.getRandomValues(new Uint8Array(16));
-  bytes[6] = (bytes[6] & 0x0f) | 0x40;
-  bytes[8] = (bytes[8] & 0x3f) | 0x80;
-  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
-
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-}
-
 export function CheckInScanner({
   eventId,
   events,
@@ -90,6 +84,7 @@ export function CheckInScanner({
   nfcEnabled = false,
   selectedEvent,
   checkpoints = [],
+  queueOwnerKey,
 }: {
   eventId: string;
   events: CheckInEventOption[];
@@ -97,20 +92,26 @@ export function CheckInScanner({
   nfcEnabled?: boolean;
   selectedEvent: CheckInEventOption;
   checkpoints?: CheckpointOption[];
+  queueOwnerKey: string;
 }) {
   const { locale } = usePreferences();
   const router = useRouter();
+  const { muted, toggleMuted, notify } = useCheckInFeedback();
   const [result, setResult] = useState<CheckInResult | null>(null);
   const [manualQuery, setManualQuery] = useState("");
   const [searchResult, setSearchResult] = useState<SearchResult | null>(null);
   const [checking, setChecking] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const [checkpointId, setCheckpointId] = useState("");
   const [modeMenuOpen, setModeMenuOpen] = useState(false);
   const [checkpointMenuOpen, setCheckpointMenuOpen] = useState(false);
-  const [queuedCount, setQueuedCount] = useState(() => typeof window === "undefined" ? 0 : readOfflineQueue().length);
   const processingRef = useRef(false);
   const scannedRef = useRef(false);
-  const deviceIdRef = useRef("browser-scanner");
+  const lastScanRef = useRef<{ key: string; at: number } | null>(null);
+  const scanReadyTimerRef = useRef<number | null>(null);
+  const [deviceId] = useState(() =>
+    typeof window === "undefined" ? "browser-scanner" : createCheckInId(),
+  );
   const modeMenuRef = useRef<HTMLDivElement>(null);
   const modeMenuTriggerRef = useRef<HTMLButtonElement>(null);
   const checkpointMenuRef = useRef<HTMLDivElement>(null);
@@ -119,6 +120,11 @@ export function CheckInScanner({
   const checkpointMenuId = useId();
   const activeCheckpointId = checkpoints.some((checkpoint) => checkpoint.id === checkpointId) ? checkpointId : "";
   const activeCheckpoint = checkpoints.find((checkpoint) => checkpoint.id === activeCheckpointId);
+  const activeCheckpointRef = useRef(activeCheckpointId);
+
+  useLayoutEffect(() => {
+    activeCheckpointRef.current = activeCheckpointId;
+  }, [activeCheckpointId]);
 
   useEffect(() => {
     if (!modeMenuOpen && !checkpointMenuOpen) return;
@@ -149,72 +155,105 @@ export function CheckInScanner({
     };
   }, [checkpointMenuOpen, modeMenuOpen]);
 
-  useEffect(() => {
-    deviceIdRef.current = createDeviceId();
-    const sync = () => {
-      void syncOfflineCheckIns(deviceIdRef.current).then((synced) => {
-        if (synced > 0) setQueuedCount(readOfflineQueue().length);
-      });
-    };
-    window.addEventListener("online", sync);
-    sync();
-    return () => window.removeEventListener("online", sync);
-  }, []);
-
   const checkIn = useCallback(async (rawValue: string) => {
     if (processingRef.current) return;
+    const token = extractToken(rawValue);
+    const scanKey = `${activeCheckpointId}\0${token}`;
+    if (lastScanRef.current?.key === scanKey && Date.now() - lastScanRef.current.at < 3_000) return;
+    lastScanRef.current = { key: scanKey, at: Date.now() };
     processingRef.current = true;
     setChecking(true);
+    setRetrying(false);
     setResult(null);
     const toastId = showToast(activeCheckpointId ? "Claiming checkpoint..." : "Checking in...");
+    const idempotencyKey = createCheckInId();
+
+    const queueUnconfirmedScan = (message: string) => {
+      queueOfflineCheckIn({
+        queueId: createCheckInId(),
+        idempotencyKey,
+        ownerKey: queueOwnerKey,
+        eventId,
+        token,
+        deviceId,
+        queuedAt: new Date().toISOString(),
+      });
+      setResult({ result: "pending", message });
+      updateToast(toastId, message, "error");
+    };
 
     try {
-      const response = await validateCheckIn({
+      const response = await validateCheckInWithRetry({
         eventId,
-        token: extractToken(rawValue),
-        deviceId: deviceIdRef.current,
+        token,
+        idempotencyKey,
+        deviceId,
         ...(activeCheckpointId ? { checkpointId: activeCheckpointId } : {}),
+      }, () => {
+        setRetrying(true);
+        updateToast(toastId, "Couldn’t confirm. Retrying with the same scan key...", "loading");
       });
+      if (response.status >= 500 || response.status === 408 || response.status === 429) {
+        if (activeCheckpointId) {
+          const message = "Couldn’t confirm this checkpoint claim. No claim is shown as complete; reconnect and retry.";
+          setResult({ result: "invalid_request", message });
+          updateToast(toastId, message, "error");
+        } else {
+          try {
+            queueUnconfirmedScan("Not confirmed. This scan is pending server confirmation.");
+          } catch (queueError) {
+            const message = queueError instanceof Error
+              ? `Couldn’t confirm or save this scan: ${queueError.message}`
+              : "Couldn’t confirm or save this scan. Keep the ticket available and retry online.";
+            setResult({ result: "invalid_request", message });
+            updateToast(toastId, message, "error");
+          }
+        }
+        return;
+      }
       const payload = await response.json() as CheckInResult;
       setResult(payload);
       const succeeded = response.ok && (payload.result === "checked_in" || payload.result === "claimed");
+      notify(succeeded);
       updateToast(toastId, payload.message ?? (succeeded ? "Check-in complete." : "This ticket could not be checked in."), succeeded ? "success" : "error");
       if (payload.result === "checked_in" || payload.result === "claimed") router.refresh();
       if (payload.result === "checked_in" || payload.result === "already_checked_in") {
         setSearchResult((current) => current && ({
           ...current,
           attendees: current.attendees.map((attendee) =>
-            attendee.ticketToken === extractToken(rawValue)
+            attendee.ticketToken === token
               ? { ...attendee, ticketStatus: "USED" }
               : attendee,
           ),
         }));
       }
     } catch {
-      const token = extractToken(rawValue);
       if (activeCheckpointId) {
         const message = "Checkpoint claims require an online connection. No claim was recorded.";
         updateToast(toastId, message, "error");
         setResult({ result: "invalid_request", message });
       } else {
-        queueOfflineCheckIn({
-          eventId,
-          token,
-          deviceId: deviceIdRef.current,
-          queuedAt: new Date().toISOString(),
-        });
-        setQueuedCount(readOfflineQueue().length);
-        updateToast(toastId, "You’re offline. This scan was queued and will sync automatically.", "success");
-        setResult({
-          result: "invalid_request",
-          message: "You’re offline. This scan was queued and will sync automatically.",
-        });
+        try {
+          queueUnconfirmedScan("Not confirmed. This scan is pending server confirmation.");
+        } catch (queueError) {
+          const message = queueError instanceof Error
+            ? `Couldn’t confirm or save this scan: ${queueError.message}`
+            : "Couldn’t confirm or save this scan. Keep the ticket available and retry online.";
+          updateToast(toastId, message, "error");
+          setResult({ result: "invalid_request", message });
+        }
       }
     } finally {
       setChecking(false);
+      setRetrying(false);
       processingRef.current = false;
+      if (scanReadyTimerRef.current !== null) window.clearTimeout(scanReadyTimerRef.current);
+      scanReadyTimerRef.current = window.setTimeout(() => {
+        scanReadyTimerRef.current = null;
+        scannedRef.current = false;
+      }, 1_200);
     }
-  }, [activeCheckpointId, eventId, router]);
+  }, [activeCheckpointId, deviceId, eventId, notify, queueOwnerKey, router]);
 
   const checkInRef = useRef(checkIn);
   useLayoutEffect(() => {
@@ -242,6 +281,8 @@ export function CheckInScanner({
       scanner.render(
         (decodedText) => {
           if (scannedRef.current) return;
+          const scanKey = `${activeCheckpointRef.current}\0${extractToken(decodedText)}`;
+          if (lastScanRef.current?.key === scanKey && Date.now() - lastScanRef.current.at < 3_000) return;
           scannedRef.current = true;
           void checkInRef.current(decodedText);
         },
@@ -251,6 +292,7 @@ export function CheckInScanner({
 
     return () => {
       window.clearTimeout(initTimer);
+      if (scanReadyTimerRef.current !== null) window.clearTimeout(scanReadyTimerRef.current);
       if (!scanner) return;
       void scanner.clear().catch((error: unknown) => {
         console.error("Could not stop the QR scanner cleanly:", error);
@@ -293,26 +335,30 @@ export function CheckInScanner({
     result?.result === "already_claimed" ||
     result?.result === "checkpoint_full" ||
     result?.result === "main_checkin_required" ||
-    result?.result === "ticket_unavailable" ||
-    result?.result === "expired"
+    result?.result === "pending"
     ? "warning"
     : "error";
-  const resultLabel = result?.result === "checkpoint_full"
-    ? "Checkpoint full"
-    : result?.result === "already_claimed"
-      ? "Already claimed"
-      : result?.result === "main_checkin_required"
-        ? "Main check-in required"
-        : resultTone === "warning" ? "Ticket needs attention" : "Unable to check in";
+  const resultLabel = result?.result === "pending"
+    ? "Pending server confirmation"
+    : result?.result === "checkpoint_full"
+      ? "Checkpoint full"
+      : result?.result === "already_claimed"
+        ? "Already claimed"
+        : result?.result === "main_checkin_required"
+          ? "Main check-in required"
+          : resultTone === "warning" ? "Ticket needs attention" : "Unable to check in";
   const resultDetail = result?.attendeeName
-    ? result.message ?? result.eventName
+    ? result.result === "already_checked_in" && result.checkedInAt
+      ? `Already checked in at ${new Date(result.checkedInAt).toLocaleTimeString(locale)}.`
+      : result.message ?? result.eventName
     : result?.message ?? (result?.result === "unauthorized"
       ? "Sign in to check in guests."
       : result?.result === "forbidden"
         ? "You don’t have permission to check in guests."
         : "Please try again.");
   const query = manualQuery.trim();
-  const currentSearch = searchResult?.eventId === eventId && searchResult.query === query ? searchResult : null;
+  const currentSearch = searchResult?.eventId === eventId ? searchResult : null;
+  const searchIsStale = query.length >= 2 && currentSearch?.query !== query;
 
   return localizeNode((
     <>
@@ -369,12 +415,22 @@ export function CheckInScanner({
               )}
             </div>
           )}
+          <button
+            aria-label={muted ? "Enable scan sounds" : "Mute scan sounds"}
+            aria-pressed={!muted}
+            className="checkin-sound-toggle"
+            onClick={toggleMuted}
+            type="button"
+          >
+            {muted ? <VolumeX aria-hidden="true" size={15} /> : <Volume2 aria-hidden="true" size={15} />}
+            {muted ? "Sound off" : "Sound on"}
+          </button>
           {phoneScannerAccess}
           {nfcEnabled && <NfcCheckIn onToken={handleNfcToken} />}
           <CheckInEventSwitcher events={events} selectedEvent={selectedEvent} />
         </div>
       </div>
-      {queuedCount > 0 && <div className="offline-checkin-status" role="status">Offline queue: {queuedCount} scan{queuedCount === 1 ? "" : "s"} waiting to sync.</div>}
+      <OfflineCheckInQueue deviceId={deviceId} eventId={eventId} ownerKey={queueOwnerKey} />
       <div className="check-in-workspace">
         <div className="scanner-panel app-panel">
           <div className="panel-heading-row"><div><h2>{activeCheckpointId ? "Checkpoint claim" : "Entrance check-in"}</h2><p>{activeCheckpointId ? "Scan the same ticket QR after entrance check-in to record one claim for this checkpoint." : "Scan a guest’s ticket QR to record their entrance check-in."}</p></div><ScanLine size={16} /></div>
@@ -430,17 +486,19 @@ export function CheckInScanner({
             </div>
           )}
           <div className="scanner-frame"><div id="venuguestpass-qr-reader" /></div>
-          {checking && <div className="scanner-progress"><LoaderCircle className="spin" size={14} /> Validating ticket…</div>}
+          {checking && <div aria-live="polite" className="scanner-progress"><LoaderCircle className="spin" size={14} /> {retrying ? "Couldn’t confirm. Retrying…" : "Validating ticket…"}</div>}
           {(result?.result === "checked_in" || result?.result === "claimed") && (
             <div aria-live="polite" className="scan-result scan-result-success">
               <span aria-hidden="true" className="scan-result-symbol"><Check size={19} /></span>
               <span className="scan-result-copy">
                 <span className="scan-result-label">{result.result === "claimed" ? `${result.checkpointName ?? "Checkpoint"} claimed` : "Checked in"}</span>
                 {result.attendeeName && <strong>{result.attendeeName}</strong>}
+                {result.result === "checked_in" && result.checkedInAt && <small>Confirmed at {new Date(result.checkedInAt).toLocaleTimeString(locale)}.</small>}
+                {result.result === "checked_in" && result.certificateEmailStatus === "queued" && <small>Attendance certificate queued for delivery.</small>}
+                {result.result === "checked_in" && result.certificateEmailStatus === "generating" && <small>Attendance certificate is being generated and sent.</small>}
                 {result.result === "checked_in" && result.certificateEmailStatus === "sent" && <small>Attendance certificate emailed.</small>}
                 {result.result === "checked_in" && result.certificateEmailStatus === "failed" && <small>Certificate email failed. The guest can download it from their ticket page.</small>}
                 {result.result === "checked_in" && result.certificateEmailStatus === "no_email" && <small>No email is saved. The guest can download the certificate from their ticket page.</small>}
-                {result.result === "checked_in" && result.certificateEmailStatus === "unavailable" && <small>The certificate could not be generated for this name. Please contact the organizer.</small>}
               </span>
               <button className="scan-next-button" onClick={resetScanner} type="button">Scan next <ArrowRight aria-hidden="true" size={14} /></button>
             </div>
@@ -462,15 +520,15 @@ export function CheckInScanner({
         <div className="manual-checkin app-panel">
           <div className="panel-heading-row"><div><h2>Find a guest</h2><p>Search by ticket ID, name or email to {activeCheckpointId ? "record a checkpoint claim" : "check in a guest"}.</p></div></div>
           <label className="dashboard-search-field manual-search"><Search aria-hidden="true" size={14} /><input aria-label="Ticket ID, name or email" autoComplete="off" onChange={(event) => setManualQuery(event.target.value)} placeholder="Enter ticket ID, name or email" value={manualQuery} /></label>
-          {query.length >= 2 && currentSearch?.error && <p className="form-message form-error manual-search-error">{currentSearch.error}</p>}
-          {query.length >= 2 && !currentSearch && <div className="manual-helper" role="status">Searching guests…</div>}
+          {query.length >= 2 && searchIsStale && <div className="manual-helper" role="status">Searching guests…</div>}
+          {query.length >= 2 && currentSearch && !searchIsStale && currentSearch.error && <p className="form-message form-error manual-search-error">{currentSearch.error}</p>}
           {query.length >= 2 && currentSearch && !currentSearch.error && (
-            <div className="manual-results">
+            <div aria-busy={searchIsStale} aria-live="polite" className={`manual-results${searchIsStale ? " is-updating" : ""}`}>
               {currentSearch.attendees.map((attendee) => (
                 <div className="manual-attendee" key={attendee.registrationId}>
                   <span className="manual-attendee-copy"><strong>{attendee.firstName} {attendee.lastName}</strong><small>{attendee.email || attendee.category.toLowerCase()}</small>{attendee.ticketId && <small>Ticket ID: {attendee.ticketId.toUpperCase()}</small>}</span>
                   {attendee.ticketToken && (activeCheckpointId ? attendee.ticketStatus === "USED" : attendee.ticketStatus === "ACTIVE")
-                    ? <button data-toast-managed="true" disabled={checking} onClick={() => { if (attendee.ticketToken) void checkIn(attendee.ticketToken); }} type="button">{activeCheckpointId ? "Claim" : "Check in"}</button>
+                    ? <button data-toast-managed="true" disabled={checking || searchIsStale} onClick={() => { if (attendee.ticketToken) void checkIn(attendee.ticketToken); }} type="button">{activeCheckpointId ? "Claim" : "Check in"}</button>
                     : <span className="manual-ticket-state">{attendee.ticketStatus.toLowerCase().replaceAll("_", " ")}</span>}
                 </div>
               ))}

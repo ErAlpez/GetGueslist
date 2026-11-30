@@ -19,13 +19,25 @@
 }
 
 .app-shell .app-sidebar .app-nav[data-indicator-ready="true"] .app-nav-indicator {
-  transition: transform .36s cubic-bezier(.22, 1, .36, 1), width .36s cubic-bezier(.22, 1, .36, 1), height .36s cubic-bezier(.22, 1, .36, 1), opacity .15s ease;
+  transition: transform .16s ease, width .16s ease, height .16s ease, opacity .12s ease;
 }
 
 .app-shell .app-sidebar .app-nav-link,
 .app-shell .app-sidebar .app-nav-label {
   position: relative;
   z-index: 1;
+}
+
+.app-shell .app-sidebar .app-nav-link {
+  transition-duration: .16s;
+}
+
+.app-shell .app-sidebar .app-nav-link:active {
+  transform: scale(.985);
+}
+
+.app-shell .app-sidebar .app-nav-link.is-pending {
+  color: var(--dashboard-text, #35463a);
 }
 
 .app-shell .app-sidebar .app-nav[data-indicator-ready="true"] .app-nav-link.active,
@@ -38,6 +50,10 @@ html[data-theme="dark"] .app-shell .app-sidebar .app-nav[data-indicator-ready="t
   transform: none;
 }
 
+.app-shell .app-sidebar .app-nav-link.active:hover:active {
+  transform: scale(.985);
+}
+
 html[data-theme="dark"] .app-shell .app-sidebar .app-nav-indicator {
   background: var(--dashboard-accent);
 }
@@ -45,6 +61,12 @@ html[data-theme="dark"] .app-shell .app-sidebar .app-nav-indicator {
 @media (prefers-reduced-motion: reduce) {
   .app-shell .app-sidebar .app-nav[data-indicator-ready="true"] .app-nav-indicator {
     transition: none;
+  }
+
+  .app-shell .app-sidebar .app-nav-link,
+  .app-shell .app-sidebar .app-nav-link:active {
+    transition: none;
+    transform: none;
   }
 }
 

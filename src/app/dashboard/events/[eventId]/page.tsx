@@ -10,6 +10,7 @@ import {
   ExternalLink,
   Gift,
   LockKeyhole,
+  Mail,
   MapPin,
   QrCode,
   ScanLine,
@@ -280,6 +281,7 @@ export default async function EventDetailPage({ params, searchParams }: EventDet
         <Link href={`/dashboard/tickets?event=${event.id}`}>Tickets</Link>
         <Link href={`/dashboard/check-in?event=${event.id}`}>Check-in</Link>
         {canManage && <Link href={`/dashboard/events/${event.id}/raffle`}>Live raffle</Link>}
+        {canManage && <Link href={`/dashboard/events/${event.id}/communications`}>Automated deliveries</Link>}
         <a href="#attendance">Attendance</a>
         {canManage && <a href="#feedback">Feedback</a>}
         {canManage && <a href="#registration-form">Registration form</a>}
@@ -303,6 +305,7 @@ export default async function EventDetailPage({ params, searchParams }: EventDet
             <Link href={`/dashboard/attendees?event=${event.id}`}><UsersRound size={15} /><span><strong>Manage attendees</strong><small>View or add attendees</small></span><ArrowRight size={14} /></Link>
             <Link href={`/dashboard/check-in?event=${event.id}`}><ScanLine size={15} /><span><strong>Open check-in</strong><small>Validate tickets at the door</small></span><ArrowRight size={14} /></Link>
             {canManage && <Link href={`/dashboard/events/${event.id}/raffle`}><Gift size={15} /><span><strong>Live raffle</strong><small>Pick a winner from checked-in guests</small></span><ArrowRight size={14} /></Link>}
+            {canManage && <Link href={`/dashboard/events/${event.id}/communications`}><Mail size={15} /><span><strong>Automated deliveries</strong><small>Review certificates, reminders, and follow-ups</small></span><ArrowRight size={14} /></Link>}
             <Link href={`/dashboard/tickets?event=${event.id}`}><QrCode size={15} /><span><strong>View tickets</strong><small>Tickets issued for this event</small></span><ArrowRight size={14} /></Link>
             {canManage && <a href="#registration-form"><ClipboardList size={15} /><span><strong>Registration form</strong><small>{canShareRegistration ? "Available to guests" : "Not currently visible to guests"}</small></span><ArrowRight size={14} /></a>}
             {canShareRegistration && <Link href={`/register/${event.id}`} rel="noreferrer" target="_blank"><ExternalLink size={15} /><span><strong>Share registration form</strong><small>Guests can register themselves</small></span><ArrowRight size={14} /></Link>}

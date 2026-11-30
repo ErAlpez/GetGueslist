@@ -33,8 +33,11 @@ export default async function BillingPage({
 }: {
   searchParams: Promise<{ plan?: string; billingPeriod?: string }>;
 }) {
-  const [{ locale }, params] = await Promise.all([getPreferences(), searchParams]);
-  const context = await requireWorkspaceSection("billing");
+  const [{ locale }, params, context] = await Promise.all([
+    getPreferences(),
+    searchParams,
+    requireWorkspaceSection("billing"),
+  ]);
   const prisma = getPrisma();
   const [activeEvents, plans, subscription] = await Promise.all([
     prisma.event.count({

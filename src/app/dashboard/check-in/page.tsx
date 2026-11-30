@@ -16,10 +16,12 @@ type CheckInPageProps = {
 };
 
 export default async function CheckInPage({ searchParams }: CheckInPageProps) {
-  const { locale } = await getPreferences();
-  const context = await requireWorkspaceSection("check-in");
+  const [{ locale }, context, { event: requestedEventId }] = await Promise.all([
+    getPreferences(),
+    requireWorkspaceSection("check-in"),
+    searchParams,
+  ]);
   const canViewCheckinActivity = workspaceHasFeature(context.subscription, "checkin_activity");
-  const { event: requestedEventId } = await searchParams;
   const prisma = getPrisma();
   const events = await prisma.event.findMany({
     where: { workspaceId: context.workspace.id, archivedAt: null, status: { notIn: ["COMPLETED", "CANCELLED"] } },
@@ -123,6 +125,7 @@ export default async function CheckInPage({ searchParams }: CheckInPageProps) {
               : undefined}
             selectedEvent={{ id: selectedEvent.id, name: selectedEvent.name }}
             checkpoints={selectedEvent.checkpoints}
+            queueOwnerKey={`workspace:${context.workspace.id}:user:${context.user.id}`}
           />
           {canViewCheckinActivity ? (
             <RecentCheckIns

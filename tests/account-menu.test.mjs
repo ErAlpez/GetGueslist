@@ -54,6 +54,11 @@ function harness(showOverview, signOutResult = {}, demoRole = null, readOfflineG
       offlineVenuGuestPassIdentityKey: "identity",
       offlineVenuGuestPassQueueKey: "queue",
       readOfflineGuestQueue,
+      clearOfflineVenuGuestPassData: () => {},
+    },
+    "@/lib/offline-checkin": {
+      clearOfflineCheckInQueue: () => {},
+      countPendingOfflineCheckIns: () => 0,
     },
     "@/lib/workspace-roles": roleModule.exports,
     "./account-tooltip.css": {},
