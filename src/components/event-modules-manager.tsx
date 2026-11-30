@@ -194,7 +194,9 @@ function ModuleCard({
                 }).finally(() => setInvitationJobRunning(false));
               } catch (error) {
                 console.error("Could not queue event invitations:", error);
-                const message = "Could not queue event invitations. Please try again.";
+                const message = error instanceof Error
+                  ? error.message
+                  : "Could not queue event invitations. Please try again.";
                 updateToast(toastId, message, "error");
                 setInvitationError(message);
               }

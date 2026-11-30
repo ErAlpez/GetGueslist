@@ -9,8 +9,9 @@ import ts from "typescript";
 const require = createRequire(import.meta.url);
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
-function loadRoute({ redirect = false, fail = false } = {}) {
+function loadRoute({ redirect = false, fail = false, failConfiguration = false } = {}) {
   const calls = [];
+  class BackgroundJobConfigurationError extends Error {}
   const action = (name, value = { success: `${name} complete.` }) => async (...args) => {
     calls.push([name, ...args]);
     return value;
@@ -44,7 +45,9 @@ function loadRoute({ redirect = false, fail = false } = {}) {
       createEventCheckpointAction: action("event-checkpoint-create"),
       updateEventCheckpointAction: action("event-checkpoint-update"),
       deleteEventCheckpointAction: action("event-checkpoint-delete"),
-      sendEventInvitationsAction: action("event-invitations"),
+      sendEventInvitationsAction: failConfiguration
+        ? async () => { throw new BackgroundJobConfigurationError("Set CRON_SECRET to enable background jobs."); }
+        : action("event-invitations"),
       archiveEventAction: action("event-archive"),
       deleteEventAction: action("event-delete"),
       duplicateEventAction: action("event-duplicate"),
@@ -65,6 +68,7 @@ function loadRoute({ redirect = false, fail = false } = {}) {
     "@/app/dashboard/admin/plans/health-actions": { refreshSystemHealthAction: action("health-refresh") },
     "@/app/dashboard/admin/plans/review-actions": { moderatePlatformReviewAction: action("plan-review-moderate") },
     "@/app/dashboard/workspaces/actions": { switchWorkspaceAction: action("workspace-switch") },
+    "@/lib/background-jobs": { BackgroundJobConfigurationError },
     "next/dist/client/components/http-access-fallback/http-access-fallback": {
       getAccessFallbackHTTPStatus: () => 404,
       isHTTPAccessFallbackError: () => false,
@@ -135,6 +139,14 @@ test("Dashboard mutation endpoint surfaces action failures as an error response"
   } finally {
     globalThis.console.error = originalError;
   }
+});
+
+test("Dashboard mutation endpoint explains missing background job configuration", async () => {
+  const { POST } = loadRoute({ failConfiguration: true });
+  const response = await POST(mutationRequest("event-invitations"));
+
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), { error: "Set CRON_SECRET to enable background jobs." });
 });
 
 test("Dashboard mutation endpoint rejects unknown actions", async () => {

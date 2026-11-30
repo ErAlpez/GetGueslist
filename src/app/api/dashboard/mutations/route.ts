@@ -13,6 +13,7 @@ import * as planActions from "@/app/dashboard/admin/plans/actions";
 import * as healthActions from "@/app/dashboard/admin/plans/health-actions";
 import * as reviewActions from "@/app/dashboard/admin/plans/review-actions";
 import * as workspaceActions from "@/app/dashboard/workspaces/actions";
+import { BackgroundJobConfigurationError } from "@/lib/background-jobs";
 
 type Mutation = (formData: FormData) => Promise<unknown>;
 const initialPaddleActionState = { status: "idle" as const };
@@ -107,6 +108,9 @@ export async function POST(request: Request) {
     }
     if (isHTTPAccessFallbackError(error)) {
       return response({ error: "This Dashboard item is unavailable." }, getAccessFallbackHTTPStatus(error));
+    }
+    if (error instanceof BackgroundJobConfigurationError) {
+      return response({ error: error.message }, 503);
     }
     console.error(`Dashboard mutation "${operation}" failed.`, error);
     return response({ error: "Could not complete the action. Please try again." }, 500);

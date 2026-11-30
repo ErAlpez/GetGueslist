@@ -759,6 +759,8 @@ function getSafeJobError(type: BackgroundJobType, error: unknown) {
 
 class BackgroundJobError extends Error {}
 
+export class BackgroundJobConfigurationError extends Error {}
+
 function getBackgroundWorkerConfig() {
   const secret = getBackgroundWorkerSecret();
   const configuredOrigin = process.env.VERCEL_URL
@@ -766,17 +768,33 @@ function getBackgroundWorkerConfig() {
     : process.env.NEXT_PUBLIC_APP_URL
       ?? process.env.BETTER_AUTH_URL
       ?? (process.env.NODE_ENV === "development" ? "http://localhost:3000" : undefined);
-  if (!secret || !configuredOrigin) {
-    throw new BackgroundJobError("Background job processing is not configured. Contact your administrator.");
+  if (!secret) {
+    throw new BackgroundJobConfigurationError(
+      "Background job processing is not configured. Set CRON_SECRET to a random value of at least 32 characters.",
+    );
+  }
+  if (!configuredOrigin) {
+    throw new BackgroundJobConfigurationError(
+      "Background job processing is not configured. Set NEXT_PUBLIC_APP_URL or BETTER_AUTH_URL to your application URL.",
+    );
   }
 
-  const origin = new URL(configuredOrigin);
+  let origin: URL;
+  try {
+    origin = new URL(configuredOrigin);
+  } catch {
+    throw new BackgroundJobConfigurationError(
+      "Background job processing has an invalid application URL. Set NEXT_PUBLIC_APP_URL or BETTER_AUTH_URL to a valid HTTPS URL.",
+    );
+  }
   if (
     (origin.protocol !== "https:" && !(process.env.NODE_ENV === "development" && origin.protocol === "http:"))
     || origin.username
     || origin.password
   ) {
-    throw new BackgroundJobError("Background job processing has an invalid application URL.");
+    throw new BackgroundJobConfigurationError(
+      "Background job processing has an invalid application URL. Set NEXT_PUBLIC_APP_URL or BETTER_AUTH_URL to a valid HTTPS URL.",
+    );
   }
 
   return {
