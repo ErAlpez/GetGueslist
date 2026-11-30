@@ -43,9 +43,11 @@ function loadWorker({ cancel } = {}) {
     providerCheckoutId: transactionId,
   };
   const revalidated = [];
+  const afterCallbacks = [];
   const prisma = {
     backgroundJob: {
       count: async () => 0,
+      create: async () => ({ id: "job-1" }),
       findFirst: async () => job.status === statuses.PENDING ? job : null,
       findMany: async () => [],
       findUnique: async () => job,
@@ -86,7 +88,7 @@ function loadWorker({ cancel } = {}) {
       },
     },
     "next/cache": { revalidatePath: (route) => revalidated.push(route) },
-    "next/server": { after: () => {} },
+    "next/server": { after: (callback) => afterCallbacks.push(callback) },
     "@/lib/email": { sendAuthEmail: async () => {} },
     "@/lib/date-range": { exclusiveDateEnd: () => null, parseDateParam: () => null },
     "@/lib/attendee-categories": { attendeeCategories: ["GENERAL", "VIP"] },
@@ -109,11 +111,54 @@ function loadWorker({ cancel } = {}) {
   new Function("require", "module", "exports", output)(localRequire, loaded, loaded.exports);
   return {
     worker: loaded.exports.runBackgroundJobWorker,
+    enqueueInvitations: loaded.exports.enqueueEventInvitations,
     job,
     subscription,
     revalidated,
+    afterCallbacks,
   };
 }
+
+test("background worker kickoff uses the configured public app URL", async () => {
+  const { enqueueInvitations, afterCallbacks } = loadWorker();
+  const env = {
+    CRON_SECRET: process.env.CRON_SECRET,
+    NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
+    BETTER_AUTH_URL: process.env.BETTER_AUTH_URL,
+    VERCEL_URL: process.env.VERCEL_URL,
+    NODE_ENV: process.env.NODE_ENV,
+  };
+  const originalFetch = globalThis.fetch;
+  let requestedUrl;
+
+  try {
+    process.env.CRON_SECRET = "a".repeat(32);
+    process.env.NEXT_PUBLIC_APP_URL = "https://events.example";
+    process.env.BETTER_AUTH_URL = "https://auth.example";
+    process.env.VERCEL_URL = "deployment-id.vercel.app";
+    process.env.NODE_ENV = "production";
+    globalThis.fetch = async (url) => {
+      requestedUrl = String(url);
+      return { ok: true, text: async () => "" };
+    };
+
+    await enqueueInvitations("workspace-1", "user-1", {
+      eventId: "event-1",
+      recipients: ["guest@example.com"],
+      subject: "You're invited",
+      message: "",
+    });
+    await afterCallbacks[0]();
+
+    assert.equal(requestedUrl, "https://events.example/api/cron/background-jobs");
+  } finally {
+    globalThis.fetch = originalFetch;
+    for (const [key, value] of Object.entries(env)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+});
 
 test("keeps the checkout pending until the background Paddle cancellation succeeds", async () => {
   let markStarted;

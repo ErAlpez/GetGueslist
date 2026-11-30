@@ -763,11 +763,10 @@ export class BackgroundJobConfigurationError extends Error {}
 
 function getBackgroundWorkerConfig() {
   const secret = getBackgroundWorkerSecret();
-  const configuredOrigin = process.env.VERCEL_URL
-    ? `https://${process.env.VERCEL_URL}`
-    : process.env.NEXT_PUBLIC_APP_URL
-      ?? process.env.BETTER_AUTH_URL
-      ?? (process.env.NODE_ENV === "development" ? "http://localhost:3000" : undefined);
+  const configuredOrigin = process.env.NEXT_PUBLIC_APP_URL
+    ?? process.env.BETTER_AUTH_URL
+    ?? (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : undefined)
+    ?? (process.env.NODE_ENV === "development" ? "http://localhost:3000" : undefined);
   if (!secret) {
     throw new BackgroundJobConfigurationError(
       "Background job processing is not configured. Set CRON_SECRET to a random value of at least 32 characters.",
