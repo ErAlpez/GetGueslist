@@ -318,19 +318,19 @@ export function AuthForm({
           <form className="auth-form" onSubmit={otpRequired ? handleOtpSubmit : handleSubmit} suppressHydrationWarning>
             {isSignUp && (
               <label>
-                {t("Full name")}
+                <span>{t("Full name")}</span>
                 <input autoComplete="name" name="name" placeholder="Alex Morgan" required suppressHydrationWarning />
               </label>
             )}
             {!isReset && !otpRequired && (
               <label>
-                {t("Email address")}
+                <span>{t("Email address")}</span>
                 <input autoComplete="email" name="email" placeholder="you@company.com" required suppressHydrationWarning type="email" />
               </label>
             )}
             {otpRequired && (
               <label className={otpInvalid && message ? "auth-otp-invalid" : undefined}>
-                {t("Verification code")}
+                <span>{t("Verification code")}</span>
                 <input
                   autoComplete="one-time-code"
                   autoFocus
@@ -360,7 +360,7 @@ export function AuthForm({
             )}
             {!isForgot && !otpRequired && (
               <label>
-                {t("Password")}
+                <span>{t("Password")}</span>
                 <input
                   autoComplete={isSignUp ? "new-password" : "current-password"}
                   minLength={8}
@@ -374,7 +374,7 @@ export function AuthForm({
             )}
             {(isSignUp || isReset) && (
               <label>
-                {t("Confirm password")}
+                <span>{t("Confirm password")}</span>
                 <input
                   autoComplete="new-password"
                   minLength={8}

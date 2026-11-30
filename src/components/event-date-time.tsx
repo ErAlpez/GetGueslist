@@ -71,7 +71,7 @@ export function EventDateTime({ label, name, initialValue = "", defaultTime = ""
               }}
             />
             <label className="event-date-time-time">
-              {t("Time")}
+              <span>{t("Time")}</span>
               <input
                 aria-label={`${t(label)} ${t("Time")}`}
                 onChange={(event) => {

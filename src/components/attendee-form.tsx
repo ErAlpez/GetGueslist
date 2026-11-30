@@ -23,13 +23,13 @@ export function AttendeeForm({ eventId, eventName }: { eventId: string; eventNam
       <section className="form-section">
         <div className="form-section-heading"><span>01</span><div><h2>Guest details</h2><p>Adding a guest to {eventName}.</p></div></div>
         <div className="form-grid">
-          <label className="form-field">First name <input autoComplete="given-name" maxLength={100} name="firstName" required /></label>
-          <label className="form-field">Last name <input autoComplete="family-name" maxLength={100} name="lastName" required /></label>
-          <label className="form-field">Email address <input autoComplete="email" name="email" required type="email" /></label>
-          <label className="form-field">Phone number <input autoComplete="tel" name="phone" type="tel" /></label>
-          <label className="form-field">Age <input max={150} min={0} name="age" step={1} type="number" /></label>
-          <label className="form-field">Gender <select defaultValue="" name="gender"><option value="">Choose an option</option><option value="MALE">Male</option><option value="FEMALE">Female</option></select></label>
-          <label className="form-field">Category <select defaultValue="GENERAL" name="category">{attendeeCategories.map((category) => <option key={category} value={category}>{attendeeCategoryLabels[category]}</option>)}</select></label>
+          <label className="form-field"><span>First name</span><input autoComplete="given-name" maxLength={100} name="firstName" required /></label>
+          <label className="form-field"><span>Last name</span><input autoComplete="family-name" maxLength={100} name="lastName" required /></label>
+          <label className="form-field"><span>Email address</span><input autoComplete="email" name="email" required type="email" /></label>
+          <label className="form-field"><span>Phone number</span><input autoComplete="tel" name="phone" type="tel" /></label>
+          <label className="form-field"><span>Age</span><input max={150} min={0} name="age" step={1} type="number" /></label>
+          <label className="form-field"><span>Gender</span><select defaultValue="" name="gender"><option value="">Choose an option</option><option value="MALE">Male</option><option value="FEMALE">Female</option></select></label>
+          <label className="form-field"><span>Category</span><select defaultValue="GENERAL" name="category">{attendeeCategories.map((category) => <option key={category} value={category}>{attendeeCategoryLabels[category]}</option>)}</select></label>
         </div>
       </section>
       <p className="ticket-issue-note">A unique QR ticket will be created for this guest.</p>

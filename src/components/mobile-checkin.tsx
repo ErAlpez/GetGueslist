@@ -307,7 +307,7 @@ function MobileCheckinScanner({ eventId, checkpoints }: { eventId: string; check
           </div>
           {activeCheckpointId && (
             <label className="mobile-checkpoint-select">
-              Checkpoint to claim
+              <span>Checkpoint to claim</span>
               <select
                 disabled={cameraActive || checking}
                 onChange={(event) => { setCheckpointId(event.target.value); setResult(null); }}

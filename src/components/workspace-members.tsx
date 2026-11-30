@@ -86,8 +86,8 @@ export function WorkspaceMembers({
         data-toast-managed
         onSubmit={(event) => submitMutation(event, "invite-member", "invite", "Sending workspace invitation...", "Invitation created and sent.")}
       >
-        <label className="form-field">Email<input name="email" placeholder="teammate@example.com" required type="email" /></label>
-        <label className="form-field">Role<select name="role" defaultValue="VIEWER"><option value="ADMIN">Admin</option><option value="MANAGER">Manager</option><option value="CHECKIN">Check-in</option><option value="VIEWER">Viewer</option></select></label>
+        <label className="form-field"><span>Email</span><input name="email" placeholder="teammate@example.com" required type="email" /></label>
+        <label className="form-field"><span>Role</span><select name="role" defaultValue="VIEWER"><option value="ADMIN">Admin</option><option value="MANAGER">Manager</option><option value="CHECKIN">Check-in</option><option value="VIEWER">Viewer</option></select></label>
         <button className="button button-dark app-primary-button" disabled={pendingAction !== ""} type="submit">
           {pendingAction === "invite" ? <LoaderCircle className="spin" size={14} /> : <MailPlus size={14} />} Invite
         </button>

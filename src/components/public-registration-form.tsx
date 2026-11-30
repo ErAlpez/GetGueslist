@@ -32,29 +32,29 @@ export function PublicRegistrationForm({
       <input name="eventId" type="hidden" value={eventId} />
       <div className="public-registration-fields">
         <label className="public-registration-field">
-          {t("First name")}
+          <span className="public-registration-field-label">{t("First name")}</span>
           <input autoComplete="given-name" maxLength={100} name="firstName" required />
         </label>
         <label className="public-registration-field">
-          {t("Last name")}
+          <span className="public-registration-field-label">{t("Last name")}</span>
           <input autoComplete="family-name" maxLength={100} name="lastName" required />
         </label>
       </div>
       <label className="public-registration-field">
-        {t("Email address")}
+        <span className="public-registration-field-label">{t("Email address")}</span>
         <input autoComplete="email" maxLength={254} name="email" required type="email" />
       </label>
       <label className="public-registration-field">
-        {t("Phone number")} <span>{t("Optional")}</span>
+        <span className="public-registration-field-label">{t("Phone number")}</span> <span>{t("Optional")}</span>
         <input autoComplete="tel" maxLength={40} name="phone" type="tel" />
       </label>
       <div className="public-registration-fields">
         <label className="public-registration-field">
-          {t("Age")} <span>{t("Optional")}</span>
+          <span className="public-registration-field-label">{t("Age")}</span> <span>{t("Optional")}</span>
           <input max={150} min={0} name="age" step={1} type="number" />
         </label>
         <label className="public-registration-field">
-          {t("Gender")} <span>{t("Optional")}</span>
+          <span className="public-registration-field-label">{t("Gender")}</span> <span>{t("Optional")}</span>
           <select defaultValue="" name="gender">
             <option value="">{t("Choose an option")}</option>
             <option value="MALE">{t("Male")}</option>
@@ -63,14 +63,14 @@ export function PublicRegistrationForm({
         </label>
       </div>
       <label className="public-registration-field">
-        {t("Category")}
+        <span className="public-registration-field-label">{t("Category")}</span>
         <select defaultValue="GENERAL" name="category" required>
           {attendeeCategories.map((category) => <option key={category} value={category}>{t(attendeeCategoryLabels[category])}</option>)}
         </select>
       </label>
       {rsvp && (
         <label className="public-registration-field">
-          RSVP
+          <span className="public-registration-field-label">RSVP</span>
           <select defaultValue="PENDING" name="rsvpStatus" required>
             <option value="PENDING">Pending</option>
             <option value="ACCEPTED">Attending</option>
@@ -81,7 +81,7 @@ export function PublicRegistrationForm({
       )}
       {mealOptions.length > 0 && (
         <label className="public-registration-field">
-          Meal preference
+          <span className="public-registration-field-label">Meal preference</span>
           <select defaultValue="" name="mealChoice" required>
             <option disabled value="">Choose a meal</option>
             {mealOptions.map((option) => <option key={option} value={option}>{option}</option>)}
@@ -112,7 +112,7 @@ export function PublicRegistrationForm({
 
         return (
           <label className="public-registration-field" key={question.id}>
-            {t(question.label)} <span>{t(question.required ? "Required" : "Optional")}</span>
+            <span className="public-registration-field-label">{t(question.label)}</span> <span>{t(question.required ? "Required" : "Optional")}</span>
             {question.type === "LONG_TEXT" ? (
               <textarea autoComplete="off" maxLength={2000} name={name} required={question.required} rows={3} />
             ) : question.type === "SELECT" ? (

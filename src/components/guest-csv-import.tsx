@@ -153,7 +153,7 @@ export function GuestCsvImport({
             QR tickets are created but aren’t emailed automatically.
           </p>
           <label className="guest-csv-import-field">
-            Event
+            <span>Event</span>
             <select
               disabled={isBusy || events.length === 0}
               onChange={(event) => {
@@ -169,7 +169,7 @@ export function GuestCsvImport({
             </select>
           </label>
           <label className="guest-csv-import-field">
-            CSV file
+            <span>CSV file</span>
             <input
               accept=".csv,text/csv"
               disabled={isBusy}

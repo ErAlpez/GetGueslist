@@ -125,7 +125,7 @@ function FeedbackForm({ isWorkspaceOwner, onClose }: { isWorkspaceOwner: boolean
                 </div>
               </fieldset>
               <label className="feedback-message-label">
-                {t("Message")}
+                <span>{t("Message")}</span>
                 <textarea autoComplete="off" id="feedback-message" maxLength={2000} name="message" placeholder={t("Write your feedback here...")} required rows={5} />
               </label>
               {isWorkspaceOwner && (

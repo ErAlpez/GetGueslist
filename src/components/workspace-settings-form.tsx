@@ -45,14 +45,14 @@ export function WorkspaceSettingsForm({
   return localizeNode((
     <form className="settings-form" data-toast-managed onReset={(event) => event.preventDefault()} onSubmit={saveWorkspace}>
       {state.error && <p aria-live="polite" className="form-message form-error">{state.error}</p>}
-      <label className="form-field">Workspace name <input defaultValue={workspace.name} maxLength={100} name="name" required /></label>
+      <label className="form-field"><span>Workspace name</span><input defaultValue={workspace.name} maxLength={100} name="name" required /></label>
       <div className="form-grid">
-        <label className="form-field">Contact email <input defaultValue={workspace.contactEmail ?? ""} name="contactEmail" type="email" /></label>
-        <label className="form-field">Contact phone <input defaultValue={workspace.contactPhone ?? ""} name="contactPhone" type="tel" /></label>
-        <label className="form-field">Organization type <input defaultValue={workspace.organizationType ?? ""} name="organizationType" placeholder="e.g. Community, company" /></label>
-        <label className="form-field">Timezone <select defaultValue={workspace.timezone} name="timezone"><option value="Asia/Manila">Asia/Manila (PHT)</option><option value="UTC">UTC</option><option value="America/Los_Angeles">America/Los_Angeles</option><option value="America/New_York">America/New_York</option><option value="Europe/London">Europe/London</option><option value="Asia/Singapore">Asia/Singapore</option></select></label>
+        <label className="form-field"><span>Contact email</span><input defaultValue={workspace.contactEmail ?? ""} name="contactEmail" type="email" /></label>
+        <label className="form-field"><span>Contact phone</span><input defaultValue={workspace.contactPhone ?? ""} name="contactPhone" type="tel" /></label>
+        <label className="form-field"><span>Organization type</span><input defaultValue={workspace.organizationType ?? ""} name="organizationType" placeholder="e.g. Community, company" /></label>
+        <label className="form-field"><span>Timezone</span><select defaultValue={workspace.timezone} name="timezone"><option value="Asia/Manila">Asia/Manila (PHT)</option><option value="UTC">UTC</option><option value="America/Los_Angeles">America/Los_Angeles</option><option value="America/New_York">America/New_York</option><option value="Europe/London">Europe/London</option><option value="Asia/Singapore">Asia/Singapore</option></select></label>
       </div>
-      <label className="form-field">Address <textarea defaultValue={workspace.address ?? ""} name="address" rows={3} /></label>
+      <label className="form-field"><span>Address</span><textarea defaultValue={workspace.address ?? ""} name="address" rows={3} /></label>
       <div className="settings-form-footer">
         <span>Workspace members can be invited and managed from the section below.</span>
         <div className="form-save-actions">

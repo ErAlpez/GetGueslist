@@ -3080,17 +3080,12 @@ html[data-theme="dark"] .landing-page .footer-bottom {
 
 .landing-page .landing-auth-experience .auth-form label {
   row-gap: 8px;
-  font-size: 14px !important;
   transition: none;
 }
 
 .landing-page .landing-auth-experience .auth-form .auth-inline-link,
 .landing-page .landing-auth-experience .auth-form .auth-submit {
   margin-top: 0;
-}
-
-.landing-page .landing-auth-experience .auth-form input {
-  height: 40px;
 }
 
 .landing-page .landing-auth-experience .auth-submit {

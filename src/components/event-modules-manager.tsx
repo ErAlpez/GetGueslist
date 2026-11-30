@@ -134,21 +134,21 @@ function ModuleCard({
           {moduleRecord.key === "rsvp" && (
             <>
               <EventDateTime initialValue={rsvpDeadline} label="RSVP deadline" onValueChange={setRsvpDeadline} />
-              <label className="registration-question-required"><input checked={rsvpMaybe} onChange={(event) => setRsvpMaybe(event.target.checked)} type="checkbox" /> Allow “Maybe” responses</label>
+              <label className="registration-question-required"><input checked={rsvpMaybe} onChange={(event) => setRsvpMaybe(event.target.checked)} type="checkbox" /><span>Allow “Maybe” responses</span></label>
             </>
           )}
           {moduleRecord.key === "meals" && (
-            <label className="form-field">Meal choices<textarea rows={4} value={mealOptions} onChange={(event) => setMealOptions(event.target.value)} placeholder={"Vegetarian\nVegan\nChicken\nFish"} /></label>
+            <label className="form-field"><span>Meal choices</span><textarea rows={4} value={mealOptions} onChange={(event) => setMealOptions(event.target.value)} placeholder={"Vegetarian\nVegan\nChicken\nFish"} /></label>
           )}
           {moduleRecord.key === "sessions" && (
-            <label className="form-field">Sessions JSON<textarea rows={6} value={sessions} onChange={(event) => setSessions(event.target.value)} /><small>Example: [{`{"name":"Welcome","startsAt":"2026-12-01T09:00","endsAt":"2026-12-01T09:30"}`}]</small></label>
+            <label className="form-field"><span>Sessions JSON</span><textarea rows={6} value={sessions} onChange={(event) => setSessions(event.target.value)} /><small>Example: [{`{"name":"Welcome","startsAt":"2026-12-01T09:00","endsAt":"2026-12-01T09:30"}`}]</small></label>
           )}
           {moduleRecord.key === "nfc_check_in" && <p className="event-module-hint">Use Web NFC on supported Android browsers, or a USB/Bluetooth reader in keyboard mode on Mac. Mac readers are detected when they type a ticket URL or token followed by Enter (not just the tag UID). QR and manual check-in remain available.</p>}
           {moduleRecord.key === "invitations" && (
             <>
-              <label className="form-field">Guest email recipients<textarea rows={5} value={recipients} onChange={(event) => setRecipients(event.target.value)} placeholder={"guest@example.com\nguests@example.com"} /></label>
-              <label className="form-field">Email subject<input maxLength={160} value={subject} onChange={(event) => setSubject(event.target.value)} /></label>
-              <label className="form-field">Message<textarea rows={4} value={message} onChange={(event) => setMessage(event.target.value)} /></label>
+              <label className="form-field"><span>Guest email recipients</span><textarea rows={5} value={recipients} onChange={(event) => setRecipients(event.target.value)} placeholder={"guest@example.com\nguests@example.com"} /></label>
+              <label className="form-field"><span>Email subject</span><input maxLength={160} value={subject} onChange={(event) => setSubject(event.target.value)} /></label>
+              <label className="form-field"><span>Message</span><textarea rows={4} value={message} onChange={(event) => setMessage(event.target.value)} /></label>
             </>
           )}
         </div>

@@ -199,7 +199,7 @@ export function AccountMenu({
           )}
           {demoRole && (
             <form action={switchDemoRoleAction} className="account-demo-control" data-dashboard-action="demo-role" data-loading-message="Updating demo role..." data-toast-managed onSubmit={() => setOpen(false)}>
-              <label htmlFor={demoRoleId}>Demo role</label>
+              <label htmlFor={demoRoleId}><span>Demo role</span></label>
               <div className="account-demo-control-fields">
                 <select
                   id={demoRoleId}
@@ -221,7 +221,7 @@ export function AccountMenu({
           {demoPlanCode && (
             <>
               <form action={switchDemoPlanAction} className="account-demo-control" data-dashboard-action="demo-plan" data-loading-message="Updating demo plan..." data-toast-managed onSubmit={() => setOpen(false)}>
-                <label htmlFor={demoPlanId}>Demo plan</label>
+                <label htmlFor={demoPlanId}><span>Demo plan</span></label>
                 <div className="account-demo-control-fields">
                   <select defaultValue={demoPlanCode} id={demoPlanId} name="planCode">
                     <option value="FREE">Free</option>

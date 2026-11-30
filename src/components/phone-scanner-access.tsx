@@ -203,7 +203,7 @@ export function PhoneScannerAccess({ canManageAccess, eventId }: { canManageAcce
 
             <div className="phone-scanner-access-create">
               <label>
-                Scanner name
+                <span>Scanner name</span>
                 <input maxLength={60} onChange={(event) => setDeviceName(event.target.value)} value={deviceName} />
               </label>
               <button className="button button-dark app-primary-button" disabled={busy || !deviceName.trim()} onClick={createPairing} type="button">

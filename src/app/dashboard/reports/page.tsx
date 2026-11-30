@@ -139,8 +139,8 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
     <div className="reports-page">
       <div className="page-heading-row"><div><div className="page-kicker">INSIGHTS</div><h1>Reports & analytics</h1><p>Registration and attendance from your workspace data.</p></div>{canExportCsv && (selectedEventId || canExportWorkspace) ? <DownloadButton backgroundJob href={exportHref} label="Export CSV" /> : <span className="plan-gated-label">{canExportCsv ? "Workspace-wide CSV export requires Max." : "CSV export requires Starter."}</span>}</div>
       <form action="/dashboard/reports" className="venuguestpass-toolbar report-filters">
-        <label>Event<select aria-label="Filter by event" defaultValue={selectedEventId} name="event">{canViewMultiEventReports ? <option value="">All events</option> : null}{events.map((event) => <option key={event.id} value={event.id}>{event.name}</option>)}</select></label>
-        <label>Category<select aria-label="Filter by category" defaultValue={category ?? ""} name="category"><option value="">All categories</option>{categories.map((item) => <option key={item} value={item}>{item.replaceAll("_", " ")}</option>)}</select></label>
+        <label><span>Event</span><select aria-label="Filter by event" defaultValue={selectedEventId} name="event">{canViewMultiEventReports ? <option value="">All events</option> : null}{events.map((event) => <option key={event.id} value={event.id}>{event.name}</option>)}</select></label>
+        <label><span>Category</span><select aria-label="Filter by category" defaultValue={category ?? ""} name="category"><option value="">All categories</option>{categories.map((item) => <option key={item} value={item}>{item.replaceAll("_", " ")}</option>)}</select></label>
         <VenuGuestPassDateRange initialFrom={params.from ?? ""} initialTo={params.to ?? ""} key={`${params.from ?? ""}:${params.to ?? ""}`} />
         <button className="venuguestpass-filter-submit report-filter-submit" type="submit"><Filter size={14} /> Apply Filters</button>
       </form>

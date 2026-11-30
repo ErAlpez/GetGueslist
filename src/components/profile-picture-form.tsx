@@ -154,7 +154,7 @@ export function ProfilePictureForm({
               }}
               type="file"
             />
-            <Upload size={14} /> {t("Choose photo")}
+            <Upload size={14} /> <span>{t("Choose photo")}</span>
           </label>
           <button className="button button-dark app-primary-button" disabled={!visibleImageData || pending} type="submit">
             {pending ? <LoaderCircle className="spin" size={14} /> : <Save size={14} />}

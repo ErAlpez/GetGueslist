@@ -154,7 +154,7 @@ export function RegistrationFormBuilder({
                     </summary>
                     <div className="registration-question-body">
                       <label className="form-field">
-                        {t("Question label")}
+                        <span>{t("Question label")}</span>
                         <input
                           disabled={question.locked}
                           maxLength={160}
@@ -164,7 +164,7 @@ export function RegistrationFormBuilder({
                       </label>
                       <div className="registration-question-options">
                         <label className="form-field">
-                          {t("Answer type")}
+                          <span>{t("Answer type")}</span>
                           <select
                             disabled={question.locked}
                             onChange={(event) => {
@@ -189,12 +189,12 @@ export function RegistrationFormBuilder({
                             onChange={(event) => updateQuestion(index, { required: event.target.checked })}
                             type="checkbox"
                           />
-                          {t("Required")}
+                          <span>{t("Required")}</span>
                         </label>
                       </div>
                       {question.type === "SELECT" && (
                         <label className="form-field">
-                          {t("Options (one per line)")}
+                          <span>{t("Options (one per line)")}</span>
                           <textarea
                             disabled={question.locked}
                             onChange={(event) => updateQuestion(index, {

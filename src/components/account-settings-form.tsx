@@ -152,10 +152,10 @@ export function AccountSettingsForm({
         </div>
         {profileMessage?.tone === "error" && <p aria-live="polite" className="form-message form-error">{profileMessage.text}</p>}
         <div className="form-grid">
-          <label className="form-field">Name
+          <label className="form-field"><span>Name</span>
             <input autoComplete="name" defaultValue={name} maxLength={100} minLength={2} name="name" required />
           </label>
-          <label className="form-field">Email
+          <label className="form-field"><span>Email</span>
             <input autoComplete="email" defaultValue={email} name="email" required type="email" />
           </label>
         </div>
@@ -180,14 +180,14 @@ export function AccountSettingsForm({
           <div><h3>Password</h3><p>Enter your current password to set a new one.</p></div>
         </div>
         {passwordMessage?.tone === "error" && <p aria-live="polite" className="form-message form-error">{passwordMessage.text}</p>}
-        <label className="form-field">Current password
+        <label className="form-field"><span>Current password</span>
           <input autoComplete="current-password" name="currentPassword" required type="password" />
         </label>
         <div className="form-grid">
-          <label className="form-field">New password
+          <label className="form-field"><span>New password</span>
             <input autoComplete="new-password" minLength={8} name="newPassword" required type="password" />
           </label>
-          <label className="form-field">Confirm new password
+          <label className="form-field"><span>Confirm new password</span>
             <input autoComplete="new-password" minLength={8} name="confirmPassword" required type="password" />
           </label>
         </div>

@@ -186,7 +186,7 @@ export function WorkspaceFileLibrary({
             required
             type="file"
           />
-          <Upload aria-hidden="true" size={14} /> {t("Choose file")}
+          <Upload aria-hidden="true" size={14} /> <span>{t("Choose file")}</span>
         </label>
         <button className="button button-dark app-primary-button" disabled={pending} type="submit">
           {pending ? <LoaderCircle aria-hidden="true" className="spin" size={14} /> : <Upload aria-hidden="true" size={14} />}

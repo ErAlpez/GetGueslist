@@ -154,11 +154,11 @@ export function EventCheckpointsManager({
         <form action={createAction} className="event-checkpoint-create" data-dashboard-action="event-checkpoint-create" data-loading-message="Adding checkpoint..." data-toast-managed>
           <input name="eventId" type="hidden" value={eventId} />
           <label className="form-field">
-            Checkpoint name
+            <span>Checkpoint name</span>
             <input maxLength={80} minLength={2} name="name" placeholder="Lunch claimed" required />
           </label>
           <label className="form-field">
-            Capacity
+            <span>Capacity</span>
             <input max={100000} min={1} name="capacity" placeholder="Unlimited" type="number" />
           </label>
           <button className="button button-dark app-primary-button" disabled={creating} type="submit">

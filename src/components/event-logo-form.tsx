@@ -124,7 +124,7 @@ export function EventLogoForm({ eventId, logo }: { eventId: string; logo: string
           <label className="button button-light profile-picture-choose">
             <input accept="image/jpeg,image/png,image/webp,image/avif" className="profile-picture-file-input" disabled={pending}
               onChange={handleFileChange} onClick={(event) => { event.currentTarget.value = ""; }} type="file" />
-            <Upload aria-hidden="true" size={14} /> {t("Choose logo")}
+            <Upload aria-hidden="true" size={14} /> <span>{t("Choose logo")}</span>
           </label>
           <button className="button button-dark app-primary-button" disabled={!visibleImageData || visibleImageData === savedLogo || processing || pending} type="submit">
             {pending ? <LoaderCircle aria-hidden="true" className="spin" size={14} /> : <Save aria-hidden="true" size={14} />} {t("Save logo")}
