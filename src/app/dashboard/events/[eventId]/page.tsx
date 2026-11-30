@@ -109,11 +109,12 @@ export default async function EventDetailPage({ params, searchParams }: EventDet
   const canUseAutomatedFollowups =
     ["ACTIVE", "TRIALING"].includes(context.subscription?.status ?? "") &&
     workspaceHasFeature(context.subscription, "automated_followups");
-  const event = await getPrisma().event.findFirst({
+  const prisma = getPrisma();
+  const event = await prisma.event.findFirst({
     where: {
       workspaceId: context.workspace.id,
       archivedAt: null,
-      OR: [{ id: eventId }, { slug: eventId }],
+      slug: eventId,
     },
     include: {
       settings: true,
@@ -139,15 +140,24 @@ export default async function EventDetailPage({ params, searchParams }: EventDet
       },
     },
   });
-  if (!event) notFound();
-  if (eventId !== event.slug) {
+  if (!event) {
+    const legacyEvent = await prisma.event.findFirst({
+      where: {
+        workspaceId: context.workspace.id,
+        archivedAt: null,
+        id: eventId,
+      },
+      select: { slug: true },
+    });
+    if (!legacyEvent) notFound();
+
     const query = new URLSearchParams();
     for (const [key, value] of Object.entries(notices)) {
       if (value) query.set(key, value);
     }
     const queryString = query.toString();
     const checkpointAnchor = notices.checkpoint || notices.checkpointError ? "#checkpoints" : "";
-    redirect(`/dashboard/events/${encodeURIComponent(event.slug)}${queryString ? `?${queryString}` : ""}${checkpointAnchor}`);
+    redirect(`/dashboard/events/${encodeURIComponent(legacyEvent.slug)}${queryString ? `?${queryString}` : ""}${checkpointAnchor}`);
   }
 
   const checkedInCount = event._count.attendanceLogs;

@@ -22,23 +22,81 @@ function loadTypeScript(file, mocks = {}) {
   return loaded.exports;
 }
 
-test("event link shows an animated status icon while navigation is pending", () => {
+function loadPendingHelper(getPending, setPending) {
+  return loadTypeScript("src/components/event-navigation-pending.ts", {
+    react: {
+      ...React,
+      useEffect: (effect) => { effect(); },
+      useState: () => [getPending(), setPending],
+    },
+  });
+}
+
+function navigationMocks(pendingHelper) {
   const icon = (props) => React.createElement("svg", props);
-  const component = loadTypeScript("src/components/event-open-link.tsx", {
+  return {
     "next/link": {
       __esModule: true,
       default: ({ children, ...props }) => React.createElement("a", { ...props, prefetch: undefined }, children),
-      useLinkStatus: () => ({ pending: true }),
     },
     "lucide-react": { ArrowRight: icon, LoaderCircle: icon },
-  });
-  const html = renderToStaticMarkup(
-    React.createElement(component.EventOpenLink, {
-      eventName: "Workshop 2027",
-      href: "/dashboard/events/workshop-2027",
-    }),
-  );
+    "@/components/event-navigation-pending": pendingHelper,
+  };
+}
 
+function clickEvent({ metaKey = false } = {}) {
+  return {
+    defaultPrevented: false,
+    button: 0,
+    metaKey,
+    ctrlKey: false,
+    shiftKey: false,
+    altKey: false,
+  };
+}
+
+test("clicking the event title shows the row arrow's pending icon", () => {
+  let pending = false;
+  const setPending = (value) => { pending = value; };
+  const pendingHelper = loadPendingHelper(() => pending, setPending);
+  const eventOpenLink = loadTypeScript(
+    "src/components/event-open-link.tsx",
+    navigationMocks(pendingHelper),
+  ).default;
+  const eventNameLink = loadTypeScript(
+    "src/components/event-name-link.tsx",
+    navigationMocks(pendingHelper),
+  ).default;
+  const arrowProps = {
+    eventName: "Workshop 2027",
+    href: "/dashboard/events/workshop-2027",
+  };
+
+  renderToStaticMarkup(React.createElement(eventOpenLink, arrowProps));
+  eventNameLink({ children: "Workshop 2027", href: arrowProps.href }).props.onClick(clickEvent());
+  const html = renderToStaticMarkup(React.createElement(eventOpenLink, arrowProps));
+
+  assert.equal(pending, true);
   assert.match(html, /aria-label="Opening Workshop 2027"/);
   assert.match(html, /class="spin"/);
+});
+
+test("opening the title in another tab does not set the row pending", () => {
+  let pending = false;
+  const setPending = (value) => { pending = value; };
+  const pendingHelper = loadPendingHelper(() => pending, setPending);
+  const eventOpenLink = loadTypeScript(
+    "src/components/event-open-link.tsx",
+    navigationMocks(pendingHelper),
+  ).default;
+  const eventNameLink = loadTypeScript(
+    "src/components/event-name-link.tsx",
+    navigationMocks(pendingHelper),
+  ).default;
+  const href = "/dashboard/events/workshop-2027";
+
+  renderToStaticMarkup(React.createElement(eventOpenLink, { eventName: "Workshop 2027", href }));
+  eventNameLink({ children: "Workshop 2027", href }).props.onClick(clickEvent({ metaKey: true }));
+
+  assert.equal(pending, false);
 });

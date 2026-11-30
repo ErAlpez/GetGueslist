@@ -6,7 +6,8 @@ import { workspaceRoleHasPermission } from "@/lib/workspace-roles";
 import { getPreferences } from "@/lib/preferences";
 import { localizeNode } from "@/lib/localization";
 import { AnimatedMetric } from "@/components/animated-metric";
-import { EventOpenLink } from "@/components/event-open-link";
+import EventNameLink from "@/components/event-name-link";
+import EventOpenLink from "@/components/event-open-link";
 
 type EventsPageProps = {
   searchParams: Promise<{ q?: string; page?: string }>;
@@ -97,7 +98,7 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
                 <thead><tr><th>Event</th><th>Date & time</th><th>Venue</th><th>Guests</th><th>Status</th><th><span className="sr-only">Open event</span></th></tr></thead>
                 <tbody>{events.map((event) => (
                   <tr key={event.id}>
-                    <td><Link className="table-event-name" href={`/dashboard/events/${event.slug}`}>{event.name}</Link><span className="table-event-sub">{event.category} · {event.format.toLowerCase()}</span></td>
+                    <td><EventNameLink href={`/dashboard/events/${event.slug}`}>{event.name}</EventNameLink><span className="table-event-sub">{event.category} · {event.format.toLowerCase()}</span></td>
                     <td>
                       <div className="table-event-date-range">
                         <div><strong><span>Starts</span>:</strong><span>{formatEventDateTime(event.startsAt, event.timezone)}</span></div>

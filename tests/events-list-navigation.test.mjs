@@ -70,6 +70,14 @@ test("My Events links directly to the canonical event slug", async () => {
     "@/components/animated-metric": {
       AnimatedMetric: ({ value }) => React.createElement("span", null, value),
     },
+    "@/components/event-name-link": {
+      __esModule: true,
+      default: ({ children, href, ...props }) => React.createElement("a", { ...props, href }, children),
+    },
+    "@/components/event-open-link": {
+      __esModule: true,
+      default: ({ eventName, href }) => React.createElement("a", { "aria-label": `View ${eventName}`, href }),
+    },
   });
   const html = renderToStaticMarkup(await page.default({ searchParams: Promise.resolve({}) }));
   const hrefs = [...html.matchAll(/href="([^"]+)"/g)].map(([, href]) => href);
