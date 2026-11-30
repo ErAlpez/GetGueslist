@@ -54,6 +54,11 @@ export default async function EventDetailPage({ params, searchParams }: EventDet
   const { locale } = await getPreferences();
   const { eventId } = await params;
   const context = await requireWorkspaceSection("events");
+  const canManage = workspaceRoleHasPermission(context.membership.role, "events.manage");
+  const canUseEventLifecycle = workspaceHasFeature(context.subscription, "event_lifecycle");
+  const canUseAutomatedFollowups =
+    ["ACTIVE", "TRIALING"].includes(context.subscription?.status ?? "") &&
+    workspaceHasFeature(context.subscription, "automated_followups");
   const [event, notices] = await Promise.all([
     getPrisma().event.findFirst({
       where: {
@@ -77,7 +82,12 @@ export default async function EventDetailPage({ params, searchParams }: EventDet
             },
           },
         },
-        _count: { select: { registrations: true, attendanceLogs: true } },
+        _count: {
+          select: {
+            registrations: true,
+            attendanceLogs: { where: { action: "CHECK_IN" } },
+          },
+        },
       },
     }),
     searchParams,
@@ -93,15 +103,8 @@ export default async function EventDetailPage({ params, searchParams }: EventDet
     redirect(`/dashboard/events/${encodeURIComponent(event.slug)}${queryString ? `?${queryString}` : ""}${checkpointAnchor}`);
   }
 
-  const checkedInCount = await getPrisma().attendanceLog.count({
-    where: { eventId: event.id, workspaceId: context.workspace.id, action: "CHECK_IN" },
-  });
-  const canManage = workspaceRoleHasPermission(context.membership.role, "events.manage");
-  const canUseEventLifecycle = workspaceHasFeature(context.subscription, "event_lifecycle");
-  const canUseAutomatedFollowups =
-    ["ACTIVE", "TRIALING"].includes(context.subscription?.status ?? "") &&
-    workspaceHasFeature(context.subscription, "automated_followups");
-  const eventFeedback = canManage
+  const checkedInCount = event._count.attendanceLogs;
+  const eventFeedback = canManage && canUseAutomatedFollowups
     ? await getPrisma().eventFeedback.findMany({
         where: { eventId: event.id },
         include: {
