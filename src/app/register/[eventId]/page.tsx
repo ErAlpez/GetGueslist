@@ -12,7 +12,7 @@ import {
 import { getPreferences } from "@/lib/preferences";
 import { readEventLogo } from "@/lib/event-logo";
 import { localizeNode } from "@/lib/localization";
-import { formatEventDate, formatEventDateRange } from "@/lib/datetime";
+import { formatEventDateTime, formatEventDateRange } from "@/lib/datetime";
 
 type PublicRegistrationPageProps = {
   params: Promise<{ eventId: string }>;
@@ -110,7 +110,7 @@ export default async function PublicRegistrationPage({ params }: PublicRegistrat
             {event.registrationDeadline && (
               <div className="public-registration-meta-item">
                 <Clock3 aria-hidden="true" size={15} />
-                <div><strong>{"Registration deadline"}{":"}</strong>{" "}<time dateTime={event.registrationDeadline.toISOString()}>{formatEventDate(event.registrationDeadline, event.timezone, locale)}</time></div>
+                <div><strong>{"Registration deadline"}{":"}</strong>{" "}<time dateTime={event.registrationDeadline.toISOString()}>{formatEventDateTime(event.registrationDeadline, event.timezone, locale)}</time></div>
               </div>
             )}
             {(event.venue || event.address) && (

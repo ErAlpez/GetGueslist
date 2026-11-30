@@ -15,7 +15,13 @@ export function formatEventDate(date: Date, timeZone: string, locale: string, in
   ).join("");
 }
 
-function formatEventDateTime(date: Date, timeZone: string, locale: string, includeYear: boolean, defaultTime: string) {
+function formatEventDateTimeRange(
+  date: Date,
+  timeZone: string,
+  locale: string,
+  includeYear: boolean,
+  defaultTime?: string,
+) {
   const localTime = new Intl.DateTimeFormat("en-US", {
     hour: "2-digit",
     minute: "2-digit",
@@ -23,7 +29,7 @@ function formatEventDateTime(date: Date, timeZone: string, locale: string, inclu
     timeZone,
   }).format(date);
   const formattedDate = formatEventDate(date, timeZone, locale, includeYear);
-  if (localTime === defaultTime) return formattedDate;
+  if (defaultTime && localTime === defaultTime) return formattedDate;
 
   const formattedTime = new Intl.DateTimeFormat(locale, {
     hour: "numeric",
@@ -33,12 +39,14 @@ function formatEventDateTime(date: Date, timeZone: string, locale: string, inclu
   return `${formattedDate}, ${formattedTime}`;
 }
 
+export function formatEventDateTime(date: Date, timeZone: string, locale: string) {
+  return formatEventDateTimeRange(date, timeZone, locale, true);
+}
+
 export function formatEventDateRange(startsAt: Date, endsAt: Date, timeZone: string, locale: string) {
-  const yearFormatter = new Intl.DateTimeFormat(locale, { year: "numeric", timeZone });
-  const sameYear = yearFormatter.format(startsAt) === yearFormatter.format(endsAt);
   return {
-    start: formatEventDateTime(startsAt, timeZone, locale, !sameYear, ALL_DAY_START_TIME),
-    end: formatEventDateTime(endsAt, timeZone, locale, true, ALL_DAY_END_TIME),
+    start: formatEventDateTimeRange(startsAt, timeZone, locale, true, ALL_DAY_START_TIME),
+    end: formatEventDateTimeRange(endsAt, timeZone, locale, true, ALL_DAY_END_TIME),
   };
 }
 

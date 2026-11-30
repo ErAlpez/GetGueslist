@@ -63,15 +63,14 @@ test("shows the requested date-only range and deadline in the event time zone", 
     registrationDeadline: new Date("2026-12-20T15:59:00Z"),
   });
   const text = html.replace(/<[^>]*>/g, "");
-  assert.ok(text.includes("Date: Weds, Dec 23 - Fri, Dec 25, 2026, 5:01 PM"));
-  assert.ok(text.includes("Registration deadline: Sun, Dec 20, 2026"));
+  assert.ok(text.includes("Date: Weds, Dec 23, 2026 - Fri, Dec 25, 2026, 5:01 PM"));
+  assert.ok(text.includes("Registration deadline: Sun, Dec 20, 2026, 11:59 PM"));
   assert.ok(text.includes("Venue: Main hall"));
   assert.ok(text.includes("Address: 123 Event Street"));
   for (const label of ["Date", "Registration deadline", "Venue", "Address"]) {
     assert.ok(html.includes(`<strong>${label}:</strong>`));
   }
   assert.ok(!text.includes("Asia/Manila"));
-  assert.ok(!text.includes("11:59"));
 });
 
 test("shows configured event start and end times", async () => {
@@ -81,7 +80,7 @@ test("shows configured event start and end times", async () => {
     registrationDeadline: null,
   });
   const text = html.replace(/<[^>]*>/g, "");
-  assert.ok(text.includes("Date: Weds, Dec 23, 1:30 AM - Fri, Dec 25, 2026, 6:00 PM"));
+  assert.ok(text.includes("Date: Weds, Dec 23, 2026, 1:30 AM - Fri, Dec 25, 2026, 6:00 PM"));
 });
 
 test("hides default all-day start and end times", async () => {
@@ -91,7 +90,7 @@ test("hides default all-day start and end times", async () => {
     registrationDeadline: null,
   });
   const text = html.replace(/<[^>]*>/g, "");
-  assert.ok(text.includes("Date: Weds, Dec 23 - Fri, Dec 25, 2026"));
+  assert.ok(text.includes("Date: Weds, Dec 23, 2026 - Fri, Dec 25, 2026"));
   assert.ok(!text.includes("12:00 AM"));
   assert.ok(!text.includes("11:59 PM"));
 });

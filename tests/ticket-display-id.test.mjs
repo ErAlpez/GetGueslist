@@ -86,7 +86,7 @@ test("existing public ticket links display the short ID without changing their l
   assert.deepEqual(lookup.where, { id: ticket.id, tokenHash: "legacy-token-hash" });
   assert.ok(html.includes(`<strong>${ticket.displayId}</strong>`));
   assert.ok(!html.includes(ticket.id));
-  assert.match(html.replace(/<[^>]*>/g, ""), /Weds, Dec 23 - Fri, Dec 25, 2026/);
+  assert.match(html.replace(/<[^>]*>/g, ""), /Weds, Dec 23, 2026 - Fri, Dec 25, 2026/);
   event = { ...event, startsAt: new Date("2026-12-30T16:00:00Z"), endsAt: new Date("2026-12-31T16:00:00Z") };
   const spanningYears = renderToStaticMarkup(await page.default({ params: Promise.resolve({ token: "legacy-token" }), searchParams: Promise.resolve({ email: "failed" }) }));
   assert.match(spanningYears.replace(/<[^>]*>/g, ""), /Thu, Dec 31, 2026 - Fri, Jan 1, 2027/);

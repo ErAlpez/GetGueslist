@@ -63,8 +63,8 @@ test("sends an inline QR ticket and fallback link with escaped event details", a
     assert.match(body.html, /src="cid:ticket-qr"/);
     assert.match(body.html, /Alex &lt;Guest&gt;/);
     assert.match(body.html, /Event &amp; friends/);
-    assert.match(body.html, /Weds, Dec 23 - Fri, Dec 25, 2026, 5:00 PM/);
-    assert.match(body.text, /Weds, Dec 23 - Fri, Dec 25, 2026, 5:00 PM/);
+    assert.match(body.html, /Weds, Dec 23, 2026 - Fri, Dec 25, 2026, 5:00 PM/);
+    assert.match(body.text, /Weds, Dec 23, 2026 - Fri, Dec 25, 2026, 5:00 PM/);
     assert.ok(body.html.includes(ticket.ticketUrl));
     assert.ok(body.text.includes(ticket.ticketUrl));
     assert.equal(body.attachments[0].content_id, "ticket-qr");

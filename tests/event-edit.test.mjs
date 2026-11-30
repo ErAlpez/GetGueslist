@@ -130,8 +130,7 @@ test("editing preserves exact unchanged timestamps, identity, and records", asyn
   assert.equal("slug" in data, false);
   assert.equal("registrations" in data, false);
   assert.equal(calls.logs[0].data.action, "event.updated");
-  assert.equal(calls.deliveryUpdates[0].data.scheduledAt.toISOString(), "2026-10-31T06:30:47.123Z");
-  assert.equal(calls.deliveryUpdates[1].data.scheduledAt.toISOString(), "2026-11-01T10:00:21.456Z");
+  assert.equal(calls.deliveryUpdates.length, 0);
   assert.ok(calls.revalidated.includes("/register/event-1"));
 });
 
@@ -141,6 +140,7 @@ test("changing timezone uses full local days in the new timezone", async () => {
   assert.equal(calls.updates[0].data.startsAt.toISOString(), "2026-10-31T16:00:00.000Z");
   assert.equal(calls.updates[0].data.endsAt.toISOString(), "2026-11-01T15:59:59.999Z");
   assert.equal(calls.updates[0].data.registrationDeadline.toISOString(), "2026-11-01T15:59:59.999Z");
+  assert.deepEqual(calls.deliveryUpdates.map(({ where }) => where.kind), ["PRE_EVENT_REMINDER", "POST_EVENT_FOLLOWUP"]);
 });
 
 test("creates a same-day event and deadline through the end of a DST transition day", async () => {
@@ -160,6 +160,9 @@ test("changing a single date preserves the other existing timestamps", async () 
   assert.equal(updated.startsAt.toISOString(), event.startsAt.toISOString());
   assert.equal(updated.registrationDeadline.toISOString(), event.registrationDeadline.toISOString());
   assert.equal(updated.endsAt.toISOString(), "2026-11-03T04:59:59.999Z");
+  assert.equal(calls.deliveryUpdates.length, 1);
+  assert.equal(calls.deliveryUpdates[0].where.kind, "POST_EVENT_FOLLOWUP");
+  assert.equal(calls.deliveryUpdates[0].data.scheduledAt.toISOString(), "2026-11-03T06:59:59.999Z");
 });
 
 test("rejects unauthorized and cross-workspace updates", async () => {

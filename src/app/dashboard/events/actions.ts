@@ -316,6 +316,8 @@ export async function updateEventAction(
   const details = readEventDetails(formData, event);
   if ("error" in details) return { error: details.error };
   const { input, capacity, startsAt, endsAt, registrationDeadline } = details;
+  const startsAtChanged = startsAt.getTime() !== event.startsAt.getTime();
+  const endsAtChanged = endsAt.getTime() !== event.endsAt.getTime();
   const updated = await prisma.$transaction(async (transaction) => {
     const result = await transaction.event.updateMany({
       where: { id: event.id, workspaceId: context.workspace.id, archivedAt: null, updatedAt: expectedVersion },
@@ -339,36 +341,40 @@ export async function updateEventAction(
       },
     });
     if (!result.count) return false;
-    await transaction.automatedEmailDelivery.updateMany({
-      where: {
-        registration: { eventId: event.id },
-        kind: "PRE_EVENT_REMINDER",
-        status: { in: ["PENDING", "FAILED"] },
-      },
-      data: {
-        scheduledAt: getAutomatedFollowupScheduledAt("PRE_EVENT_REMINDER", startsAt, endsAt),
-        status: "PENDING",
-        attempts: 0,
-        nextAttemptAt: null,
-        lockedAt: null,
-        lastError: null,
-      },
-    });
-    await transaction.automatedEmailDelivery.updateMany({
-      where: {
-        registration: { eventId: event.id },
-        kind: "POST_EVENT_FOLLOWUP",
-        status: { in: ["PENDING", "FAILED"] },
-      },
-      data: {
-        scheduledAt: getAutomatedFollowupScheduledAt("POST_EVENT_FOLLOWUP", startsAt, endsAt),
-        status: "PENDING",
-        attempts: 0,
-        nextAttemptAt: null,
-        lockedAt: null,
-        lastError: null,
-      },
-    });
+    if (startsAtChanged) {
+      await transaction.automatedEmailDelivery.updateMany({
+        where: {
+          registration: { eventId: event.id },
+          kind: "PRE_EVENT_REMINDER",
+          status: { in: ["PENDING", "FAILED"] },
+        },
+        data: {
+          scheduledAt: getAutomatedFollowupScheduledAt("PRE_EVENT_REMINDER", startsAt, endsAt),
+          status: "PENDING",
+          attempts: 0,
+          nextAttemptAt: null,
+          lockedAt: null,
+          lastError: null,
+        },
+      });
+    }
+    if (endsAtChanged) {
+      await transaction.automatedEmailDelivery.updateMany({
+        where: {
+          registration: { eventId: event.id },
+          kind: "POST_EVENT_FOLLOWUP",
+          status: { in: ["PENDING", "FAILED"] },
+        },
+        data: {
+          scheduledAt: getAutomatedFollowupScheduledAt("POST_EVENT_FOLLOWUP", startsAt, endsAt),
+          status: "PENDING",
+          attempts: 0,
+          nextAttemptAt: null,
+          lockedAt: null,
+          lastError: null,
+        },
+      });
+    }
     await transaction.activityLog.create({
       data: {
         workspaceId: context.workspace.id,
