@@ -1,5 +1,7 @@
+import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { after } from "next/server";
 import { Suspense } from "react";
 import {
   ArrowRight,
@@ -51,29 +53,54 @@ type EventDetailPageProps = {
   }>;
 };
 
+type EventDetailTimings = Record<string, number>;
+
+function startTimer() {
+  return performance.now();
+}
+
+function elapsedMilliseconds(startedAt: number) {
+  return Math.max(0, Math.round(startTimer() - startedAt));
+}
+
+function measure<T>(
+  timings: EventDetailTimings,
+  name: string,
+  operation: () => Promise<T>,
+): Promise<T> {
+  const startedAt = startTimer();
+  return operation().finally(() => {
+    timings[name] = elapsedMilliseconds(startedAt);
+  });
+}
+
 async function EventFeedbackList({
   eventId,
   locale,
   timeZone,
+  timings,
 }: {
   eventId: string;
   locale: string;
   timeZone: string;
+  timings: EventDetailTimings;
 }) {
-  const eventFeedback = await getPrisma().eventFeedback.findMany({
-    where: { eventId },
-    select: {
-      id: true,
-      rating: true,
-      message: true,
-      submittedAt: true,
-      registration: {
-        select: { attendee: { select: { firstName: true, lastName: true } } },
+  const eventFeedback = await measure(timings, "feedbackQueryMs", () =>
+    getPrisma().eventFeedback.findMany({
+      where: { eventId },
+      select: {
+        id: true,
+        rating: true,
+        message: true,
+        submittedAt: true,
+        registration: {
+          select: { attendee: { select: { firstName: true, lastName: true } } },
+        },
       },
-    },
-    orderBy: { submittedAt: "desc" },
-    take: 50,
-  });
+      orderBy: { submittedAt: "desc" },
+      take: 50,
+    }),
+  );
 
   if (eventFeedback.length === 0) {
     return <p className="event-feedback-empty">Guest responses will appear here after the event.</p>;
@@ -98,58 +125,87 @@ async function EventFeedbackList({
 }
 
 export default async function EventDetailPage({ params, searchParams }: EventDetailPageProps) {
+  const requestStartedAt = startTimer();
+  const requestId = randomUUID();
+  const timings: EventDetailTimings = {};
+  let routeKind = "unresolved";
+
+  if (process.env.NODE_ENV === "production") {
+    after(() => {
+      const requestTotalMs = elapsedMilliseconds(requestStartedAt);
+      if (requestTotalMs < 1_000 && !requestId.endsWith("0")) return;
+      console.info("[event-detail-timing]", JSON.stringify({
+        requestId,
+        routeKind,
+        requestTotalMs,
+        ...timings,
+      }));
+    });
+  }
+
+  const setupStartedAt = startTimer();
   const [{ locale }, { eventId }, context, notices] = await Promise.all([
-    getPreferences(),
-    params,
-    requireWorkspaceSection("events"),
-    searchParams,
-  ]);
+    measure(timings, "preferencesMs", getPreferences),
+    measure(timings, "paramsMs", () => params),
+    measure(timings, "workspaceContextMs", () => requireWorkspaceSection("events")),
+    measure(timings, "searchParamsMs", () => searchParams),
+  ]).finally(() => {
+    timings.setupWallMs = elapsedMilliseconds(setupStartedAt);
+  });
   const canManage = workspaceRoleHasPermission(context.membership.role, "events.manage");
   const canUseEventLifecycle = workspaceHasFeature(context.subscription, "event_lifecycle");
   const canUseAutomatedFollowups =
     ["ACTIVE", "TRIALING"].includes(context.subscription?.status ?? "") &&
     workspaceHasFeature(context.subscription, "automated_followups");
   const prisma = getPrisma();
-  const event = await prisma.event.findFirst({
-    where: {
-      workspaceId: context.workspace.id,
-      archivedAt: null,
-      slug: eventId,
-    },
-    include: {
-      settings: true,
-      modules: { orderBy: { key: "asc" } },
-      checkpoints: { orderBy: { sortOrder: "asc" } },
-      attachments: {
-        select: { id: true, fileName: true, contentType: true, size: true, createdAt: true },
-        orderBy: { createdAt: "desc" },
-      },
-      registrationForm: {
-        include: {
-          questions: {
-            orderBy: { position: "asc" },
-            include: { _count: { select: { answers: true } } },
-          },
-        },
-      },
-      _count: {
-        select: {
-          registrations: true,
-          attendanceLogs: { where: { action: "CHECK_IN" } },
-        },
-      },
-    },
-  });
-  if (!event) {
-    const legacyEvent = await prisma.event.findFirst({
+  const event = await measure(timings, "eventQueryMs", () =>
+    prisma.event.findFirst({
       where: {
         workspaceId: context.workspace.id,
         archivedAt: null,
-        id: eventId,
+        slug: eventId,
       },
-      select: { slug: true },
-    });
-    if (!legacyEvent) notFound();
+      include: {
+        settings: true,
+        modules: { orderBy: { key: "asc" } },
+        checkpoints: { orderBy: { sortOrder: "asc" } },
+        attachments: {
+          select: { id: true, fileName: true, contentType: true, size: true, createdAt: true },
+          orderBy: { createdAt: "desc" },
+        },
+        registrationForm: {
+          include: {
+            questions: {
+              orderBy: { position: "asc" },
+              include: { _count: { select: { answers: true } } },
+            },
+          },
+        },
+        _count: {
+          select: {
+            registrations: true,
+            attendanceLogs: { where: { action: "CHECK_IN" } },
+          },
+        },
+      },
+    }),
+  );
+  if (!event) {
+    routeKind = "legacy-id";
+    const legacyEvent = await measure(timings, "legacyLookupMs", () =>
+      prisma.event.findFirst({
+        where: {
+          workspaceId: context.workspace.id,
+          archivedAt: null,
+          id: eventId,
+        },
+        select: { slug: true },
+      }),
+    );
+    if (!legacyEvent) {
+      routeKind = "not-found";
+      notFound();
+    }
 
     const query = new URLSearchParams();
     for (const [key, value] of Object.entries(notices)) {
@@ -159,6 +215,7 @@ export default async function EventDetailPage({ params, searchParams }: EventDet
     const checkpointAnchor = notices.checkpoint || notices.checkpointError ? "#checkpoints" : "";
     redirect(`/dashboard/events/${encodeURIComponent(legacyEvent.slug)}${queryString ? `?${queryString}` : ""}${checkpointAnchor}`);
   }
+  routeKind = "slug";
 
   const checkedInCount = event._count.attendanceLogs;
   const statusLabel = event.status.toLowerCase().replaceAll("_", " ");
@@ -285,7 +342,7 @@ export default async function EventDetailPage({ params, searchParams }: EventDet
                 </div>
               </div>
               <Suspense fallback={<p aria-live="polite" className="event-feedback-empty">Loading guest feedback…</p>}>
-                <EventFeedbackList eventId={event.id} locale={locale} timeZone={event.timezone} />
+                <EventFeedbackList eventId={event.id} locale={locale} timeZone={event.timezone} timings={timings} />
               </Suspense>
             </>
           ) : (
