@@ -96,7 +96,7 @@ export default async function AttendeesPage({ searchParams }: AttendeesPageProps
     where: registrationWhere,
     include: {
       attendee: true,
-      event: { select: { id: true, name: true } },
+      event: { select: { id: true, name: true, timezone: true } },
       answers: { include: { question: { select: { label: true, position: true } } } },
       ticket: {
         select: {
@@ -242,7 +242,7 @@ export default async function AttendeesPage({ searchParams }: AttendeesPageProps
                     <td>{registration.mealChoice ?? "—"}{(registration.sessionIds ?? []).length > 0 && <span className="guest-email">{(registration.sessionIds ?? []).length} session{(registration.sessionIds ?? []).length === 1 ? "" : "s"} selected</span>}</td>
                     <td>{registration.ticket ? <span className="ticket-id">{registration.ticket.displayId}</span> : "—"}</td>
                     <td>{new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(registration.registeredAt)}</td>
-                    <td>{registration.ticket?.attendanceLogs[0] ? <span className="checked-in-label">Checked in · {new Intl.DateTimeFormat(locale, { timeStyle: "short" }).format(registration.ticket.attendanceLogs[0].createdAt)}</span> : <span className="not-checked-label">Not checked in</span>}</td>
+                    <td>{registration.ticket?.attendanceLogs[0] ? <span className="checked-in-label">Checked in · {new Intl.DateTimeFormat(locale, { timeStyle: "short", timeZone: registration.event.timezone }).format(registration.ticket.attendanceLogs[0].createdAt)}</span> : <span className="not-checked-label">Not checked in</span>}</td>
                   </tr>
                 ))}</tbody>
               </table>
