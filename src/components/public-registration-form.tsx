@@ -1,7 +1,6 @@
 "use client";
 
 import { useActionState } from "react";
-import { useActionToastFeedback } from "@/components/toast-provider";
 import { LoaderCircle } from "lucide-react";
 import { registerForEventAction, type PublicRegistrationState } from "@/app/register/[eventId]/actions";
 import { usePreferences } from "@/components/preferences-provider";
@@ -25,10 +24,9 @@ export function PublicRegistrationForm({
 }) {
   const { t } = usePreferences();
   const [state, formAction, pending] = useActionState(registerForEventAction, initialState);
-  useActionToastFeedback(pending, state);
 
   return (
-    <form action={formAction} className="public-registration-form">
+    <form action={formAction} className="public-registration-form" data-toast-managed>
       <input name="eventId" type="hidden" value={eventId} />
       <div className="public-registration-fields">
         <label className="public-registration-field">
