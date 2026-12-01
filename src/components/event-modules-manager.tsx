@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState, useTransition } from "react";
+import { useActionState, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { updateToast, useActionToastFeedback } from "@/components/toast-provider";
 import { Check, LoaderCircle, Mail, Nfc, Settings2, Utensils, CalendarClock, UserCheck } from "lucide-react";
@@ -97,25 +97,6 @@ function ModuleCard({
   const [recipients, setRecipients] = useState(readStringList(settings.recipients));
   const [subject, setSubject] = useState(typeof settings.subject === "string" ? settings.subject : "You’re invited");
   const [message, setMessage] = useState(typeof settings.message === "string" ? settings.message : "");
-
-  useEffect(() => {
-    if (state.error) {
-      setEnabled(moduleRecord.enabled);
-      setRsvpMaybe(settings.allowMaybe !== false);
-      setRsvpDeadline(typeof settings.deadline === "string" ? settings.deadline : "");
-      setMealOptions(readStringList(settings.options));
-      setSessions(
-        typeof settings.sessionsJson === "string"
-          ? settings.sessionsJson
-          : Array.isArray(settings.sessions)
-            ? JSON.stringify(settings.sessions, null, 2)
-            : "[]",
-      );
-      setRecipients(readStringList(settings.recipients));
-      setSubject(typeof settings.subject === "string" ? settings.subject : "You’re invited");
-      setMessage(typeof settings.message === "string" ? settings.message : "");
-    }
-  }, [moduleRecord.enabled, state.error, settings]);
 
   let serializedSettings = "{}";
   if (moduleRecord.key === "rsvp") serializedSettings = JSON.stringify({ allowMaybe: rsvpMaybe, deadline: rsvpDeadline });
@@ -234,7 +215,7 @@ function ModuleCard({
       )}
 
       {canManage && (enabled || moduleRecord.enabled) && (
-        <form action={formAction} className="event-module-save" data-dashboard-action="event-module" data-loading-message="Saving event module..." data-toast-managed>
+        <form action={formAction} className="event-module-save" data-toast-managed>
           <input name="eventId" type="hidden" value={eventId} />
           <input name="moduleKey" type="hidden" value={moduleRecord.key} />
           <input name="enabled" type="hidden" value={enabled ? "true" : "false"} />

@@ -35,7 +35,7 @@ export function SuperAdminSubscriptionEditor({
   }, [router, state]);
 
   return (
-    <form action={formAction} className="super-admin-subscription-form" data-dashboard-action="plan-workspace-update" data-loading-message={t("Updating workspace plan...")} data-toast-managed>
+    <form action={formAction} className="super-admin-subscription-form" data-toast-managed>
       <input name="workspaceId" type="hidden" value={workspaceId} />
       <label>
         <span className="sr-only">{t("Plan")}</span>

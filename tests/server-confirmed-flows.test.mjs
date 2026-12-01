@@ -125,6 +125,7 @@ test("check-in retries replay the server receipt without duplicating attendance 
   let receipt = null;
   let attendanceCount = 0;
   let certificateQueueCount = 0;
+  let transactionOptions;
   const attendee = { firstName: "Ada", lastName: "Lovelace" };
   const prisma = {
     checkinRequest: {
@@ -133,55 +134,58 @@ test("check-in retries replay the server receipt without duplicating attendance 
     automatedEmailDelivery: {
       findUnique: async () => ({ status: "PENDING" }),
     },
-    $transaction: async (callback) => callback({
-      checkinRequest: {
-        findUnique: async () => receipt,
-        create: async ({ data }) => { receipt = data; return data; },
-        delete: async () => { receipt = null; },
-      },
-      eventRegistration: {
-        findFirst: async () => ({ attendee }),
-      },
-      ticket: {
-        findUnique: async () => ({
-          id: "ticket-1",
-          tokenHash: "hashed-ticket",
-          status: ticketStatus,
-          expiresAt: null,
-          registrationId: "registration-1",
-          registration: {
-            attendee: { ...attendee, email: "ada@example.test" },
-            event: {
-              id: "event-1",
-              workspaceId: "workspace-1",
-              name: "Test Event",
-              startsAt: checkinAt,
-              endsAt: checkinAt,
-              timezone: "UTC",
-              status: "ONGOING",
-              archivedAt: null,
+    $transaction: async (callback, options) => {
+      transactionOptions = options;
+      return callback({
+        checkinRequest: {
+          findUnique: async () => receipt,
+          create: async ({ data }) => { receipt = data; return data; },
+          delete: async () => { receipt = null; },
+        },
+        eventRegistration: {
+          findFirst: async () => ({ attendee }),
+        },
+        ticket: {
+          findUnique: async () => ({
+            id: "ticket-1",
+            tokenHash: "hashed-ticket",
+            status: ticketStatus,
+            expiresAt: null,
+            registrationId: "registration-1",
+            registration: {
+              attendee: { ...attendee, email: "ada@example.test" },
+              event: {
+                id: "event-1",
+                workspaceId: "workspace-1",
+                name: "Test Event",
+                startsAt: checkinAt,
+                endsAt: checkinAt,
+                timezone: "UTC",
+                status: "ONGOING",
+                archivedAt: null,
+              },
             },
+          }),
+          updateMany: async () => {
+            if (ticketStatus !== "ACTIVE") return { count: 0 };
+            ticketStatus = "USED";
+            return { count: 1 };
           },
-        }),
-        updateMany: async () => {
-          if (ticketStatus !== "ACTIVE") return { count: 0 };
-          ticketStatus = "USED";
-          return { count: 1 };
         },
-      },
-      attendanceLog: {
-        create: async () => {
-          attendanceCount += 1;
-          return { createdAt: checkinAt };
+        attendanceLog: {
+          create: async () => {
+            attendanceCount += 1;
+            return { createdAt: checkinAt };
+          },
+          findFirst: async () => ({ createdAt: checkinAt }),
         },
-        findFirst: async () => ({ createdAt: checkinAt }),
-      },
-      checkinDevice: { upsert: async () => undefined },
-      activityLog: { create: async () => undefined },
-      automatedEmailDelivery: {
-        create: async () => { certificateQueueCount += 1; },
-      },
-    }),
+        checkinDevice: { upsert: async () => undefined },
+        activityLog: { create: async () => undefined },
+        automatedEmailDelivery: {
+          create: async () => { certificateQueueCount += 1; },
+        },
+      });
+    },
   };
   const route = loadTypeScript("src/app/api/check-in/validate/route.ts", {
     "@prisma/client": {
@@ -227,6 +231,8 @@ test("check-in retries replay the server receipt without duplicating attendance 
   assert.equal(retryPayload.checkedInAt, checkinAt.toISOString());
   assert.equal(attendanceCount, 1);
   assert.equal(certificateQueueCount, 1);
+  assert.deepEqual(transactionOptions, { maxWait: 10_000, timeout: 15_000 });
+  assert.equal(route.maxDuration, 30);
 });
 
 test("raffle retries with the same idempotency key replay the persisted winner", async () => {

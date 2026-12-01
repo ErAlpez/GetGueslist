@@ -35,7 +35,7 @@ export function SuperAdminPlanEditor({ plan }: { plan?: PlanEditorValue }) {
   const activeFeatures = selectedFeatures(plan?.features);
 
   return (
-    <form action={formAction} className="super-admin-plan-form" data-dashboard-action="plan-save" data-loading-message={t("Saving plan...")} data-toast-managed>
+    <form action={formAction} className="super-admin-plan-form" data-toast-managed>
       {plan && <input name="id" type="hidden" value={plan.id} />}
       <div className="super-admin-plan-fields">
         <label>

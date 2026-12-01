@@ -53,10 +53,6 @@ export function EventForm({ event }: { event?: { id: string; updatedAt: string; 
     <form
       action={formAction}
       className="event-form"
-      data-dashboard-action={event ? "event-update" : "event-create"}
-      data-event-id={event?.id}
-      data-expected-updated-at={event?.updatedAt}
-      data-loading-message={event ? "Saving event changes..." : "Creating event..."}
       data-toast-managed
     >
       {state.error && <p aria-live="polite" className="form-message form-error">{state.error}</p>}

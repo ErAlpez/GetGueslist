@@ -7,6 +7,8 @@ import { workspaceRoleHasPermission } from "@/lib/workspace-roles";
 import { getTicketIdFromToken, hashTicketToken, verifyTicketToken } from "@/lib/tickets";
 import { getMobileCheckinAccess, hasMobileCheckinCookie } from "@/lib/mobile-checkin";
 
+export const maxDuration = 30;
+
 const requestSchema = z.object({
   eventId: z.string().min(1),
   token: z.string().min(1).max(500),
@@ -450,7 +452,7 @@ export async function POST(request: Request) {
       checkedInAt: attendance.createdAt.toISOString(),
       replayed: false,
     };
-    });
+    }, { maxWait: 10_000, timeout: 15_000 });
   }
 
   if (result.result === "invalid_ticket") {

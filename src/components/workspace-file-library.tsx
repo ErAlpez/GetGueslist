@@ -68,7 +68,7 @@ function WorkspaceFileRow({ file, canManage }: { file: FileSummary; canManage: b
           <Download aria-hidden="true" size={14} />
         </a>
         {canManage && (
-          <form action={formAction} data-dashboard-action="workspace-file-delete" data-loading-message="Deleting file..." data-toast-managed>
+          <form action={formAction} data-toast-managed>
             <input name="fileId" type="hidden" value={file.id} />
             <ConfirmButton
               aria-label={t("Delete file")}
@@ -117,7 +117,7 @@ function EventAttachmentRow({ attachment, canManage }: { attachment: EventAttach
           <Download aria-hidden="true" size={14} />
         </a>
         {canManage && (
-          <form action={formAction} data-dashboard-action="event-attachment-delete" data-loading-message="Deleting attachment..." data-toast-managed>
+          <form action={formAction} data-toast-managed>
             <input name="eventId" type="hidden" value={attachment.eventId} />
             <input name="attachmentId" type="hidden" value={attachment.id} />
             <ConfirmButton
@@ -175,7 +175,7 @@ export function WorkspaceFileLibrary({
             : "View shared files and event attachments. Workspace managers control uploads and changes.")}</p>
         </div>
       </div>
-      {canManage && <form action={formAction} className="event-attachment-upload" data-dashboard-action="workspace-file-upload" data-loading-message="Uploading file..." data-toast-managed>
+      {canManage && <form action={formAction} className="event-attachment-upload" data-toast-managed>
         <label className="button button-light profile-picture-choose">
           <input
             accept="application/pdf,image/jpeg,image/png,image/webp,image/avif"

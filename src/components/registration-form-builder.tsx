@@ -135,7 +135,7 @@ export function RegistrationFormBuilder({
           )}
         </div>
         {canCustomForms ? (
-        <form action={formAction} className="registration-form-builder" data-dashboard-action="event-registration-form" data-loading-message="Saving registration form..." data-toast-managed>
+        <form action={formAction} className="registration-form-builder" data-toast-managed>
           <input name="eventId" type="hidden" value={eventId} />
           <input name="questions" type="hidden" value={serializedQuestions} />
           {state.error && <p aria-live="polite" className="form-message form-error">{t(state.error)}</p>}

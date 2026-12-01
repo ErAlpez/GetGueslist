@@ -7,7 +7,7 @@ import ts from "typescript";
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
-function loadObserver({ postMutation, toastEvents, routerEvents }) {
+function loadObserver({ postMutation, toastEvents, routerEvents, offlineEvents = [] }) {
   let effect;
   const modules = {
     react: { useEffect: (callback) => { effect = callback; } },
@@ -26,10 +26,10 @@ function loadObserver({ postMutation, toastEvents, routerEvents }) {
     },
     "@/components/dashboard-mutation-request": { postDashboardMutation: postMutation },
     "@/lib/offline-checkin": {
-      clearOfflineCheckInQueue: () => {},
+      clearOfflineCheckInQueue: () => offlineEvents.push("check-in"),
     },
     "@/lib/offline-venuguestpass": {
-      clearOfflineVenuGuestPassData: () => {},
+      clearOfflineVenuGuestPassData: () => offlineEvents.push("guest"),
     },
   };
   const source = fs.readFileSync(path.join(root, "src/components/dashboard-mutation-observer.tsx"), "utf8");
@@ -131,6 +131,75 @@ test("Dashboard mutation observer intercepts form submission without blocking na
     assert.deepEqual(toastEvents[0], ["show", "Saving plan...", "loading", { deduplicate: false }]);
     assert.deepEqual(toastEvents[1], ["update", "toast-id", "Plan saved.", "success"]);
     assert.deepEqual(routerEvents, [["push", "/dashboard/events"], ["refresh"]]);
+  } finally {
+    globalThis.document = originalGlobals.document;
+    globalThis.window = originalGlobals.window;
+    globalThis.FormData = originalGlobals.FormData;
+    globalThis.HTMLFormElement = originalGlobals.HTMLFormElement;
+    globalThis.HTMLElement = originalGlobals.HTMLElement;
+  }
+});
+
+test("workspace switching clears offline data and reloads without reusing the client router cache", async () => {
+  const originalGlobals = {
+    document: globalThis.document,
+    window: globalThis.window,
+    FormData: globalThis.FormData,
+    HTMLFormElement: globalThis.HTMLFormElement,
+    HTMLElement: globalThis.HTMLElement,
+  };
+  const toastEvents = [];
+  const routerEvents = [];
+  const offlineEvents = [];
+  const locationEvents = [];
+  const { DashboardMutationObserver, getEffect } = loadObserver({
+    postMutation: async () => ({ redirectTo: "/dashboard", result: { success: "Workspace changed." } }),
+    toastEvents,
+    routerEvents,
+    offlineEvents,
+  });
+
+  class TestFormData {
+    constructor() {}
+    set() {}
+  }
+  class TestForm {
+    dataset = { dashboardAction: "workspace-switch" };
+    button = { disabled: false, setAttribute() {}, removeAttribute() {} };
+    querySelectorAll() { return [this.button]; }
+    setAttribute() {}
+    removeAttribute() {}
+  }
+  globalThis.document = {
+    addEventListener(_type, listener) { this.listener = listener; },
+    removeEventListener() {},
+  };
+  globalThis.window = {
+    location: {
+      origin: "https://app.example",
+      pathname: "/dashboard/events",
+      search: "",
+      hash: "",
+      replace: (url) => locationEvents.push(url),
+    },
+  };
+  globalThis.FormData = TestFormData;
+  globalThis.HTMLFormElement = TestForm;
+  globalThis.HTMLElement = class HTMLElement {};
+
+  try {
+    DashboardMutationObserver();
+    getEffect()();
+    await globalThis.document.listener({
+      target: new TestForm(),
+      submitter: undefined,
+      preventDefault() {},
+      stopImmediatePropagation() {},
+    });
+
+    assert.deepEqual(offlineEvents, ["check-in", "guest"]);
+    assert.deepEqual(locationEvents, ["https://app.example/dashboard"]);
+    assert.deepEqual(routerEvents, []);
   } finally {
     globalThis.document = originalGlobals.document;
     globalThis.window = originalGlobals.window;

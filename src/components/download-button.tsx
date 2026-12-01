@@ -58,6 +58,7 @@ export function DownloadButton({
     setStatus(t("Preparing download..."));
     setError("");
     const toastId = backgroundJob ? beginBackgroundJobToast("Preparing attendee export...") : null;
+    let usedDirectFallback = false;
 
     try {
       const url = new URL(href, window.location.origin);
@@ -84,12 +85,20 @@ export function DownloadButton({
         if (!toastId) throw new DownloadError(t("The export job could not be tracked."));
         const job = await watchBackgroundJob(queued.jobId, toastId, () => t("Export is ready. Downloading..."));
         if (job.status !== "COMPLETED") {
-          throw new DownloadError(job.error || t("The export could not be completed."));
+          updateToast(toastId, t("Background export failed. Preparing a direct download..."), "loading");
+          setStatus(t("Preparing a direct download..."));
+          response = await downloadResource(url, { signal: controller.signal });
+          if (!response.ok) {
+            const directError = await readResponseError(response, t("Direct export failed."));
+            throw new DownloadError(`${job.error || t("The export could not be completed.")} ${directError}`);
+          }
+          usedDirectFallback = true;
+        } else {
+          response = await downloadResource(
+            `/api/background-jobs/${encodeURIComponent(queued.jobId)}/download`,
+            { signal: controller.signal },
+          );
         }
-        response = await downloadResource(
-          `/api/background-jobs/${encodeURIComponent(queued.jobId)}/download`,
-          { signal: controller.signal },
-        );
       } else {
         response = await downloadResource(url, { signal: controller.signal });
       }
@@ -142,7 +151,15 @@ export function DownloadButton({
 
       setState("done");
       setStatus(t("Download started."));
-      if (toastId) updateToast(toastId, t("CSV export downloaded."), "success");
+      if (toastId) {
+        updateToast(
+          toastId,
+          usedDirectFallback
+            ? t("CSV export downloaded directly after background export failed.")
+            : t("CSV export downloaded."),
+          "success",
+        );
+      }
       resetTimerRef.current = setTimeout(() => {
         setState("idle");
         setStatus("");

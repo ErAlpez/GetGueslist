@@ -47,7 +47,7 @@ export function PaddlePlanUpgradeForm({
                 : <>Upgrade to Max <ArrowUpRight size={12} /></>}
         </button>
       ) : (
-        <form action={action} className="plan-upgrade-confirmation" data-dashboard-action="billing-upgrade" data-loading-message="Upgrading plan..." data-toast-managed>
+        <form action={action} className="plan-upgrade-confirmation" data-toast-managed>
           <input name="confirmPlanUpgrade" type="hidden" value="yes" />
           <p>
             Paddle will charge the prorated difference immediately. Your current monthly or annual billing cycle stays the same.

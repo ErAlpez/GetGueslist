@@ -52,7 +52,7 @@ export function PaddlePendingCheckoutControl() {
           Cancel pending checkout
         </button>
       ) : (
-        <form action={action} className="billing-pending-checkout-confirmation" data-dashboard-action="billing-cancel-checkout" data-loading-message="Canceling pending checkout..." data-toast-managed="true">
+        <form action={action} className="billing-pending-checkout-confirmation" data-toast-managed="true">
           <input name="confirmPendingCheckoutCancellation" type="hidden" value="yes" />
           <p>Cancel this checkout to choose another plan. Paddle will stop accepting payment for this transaction.</p>
           <div className="billing-pending-checkout-actions">

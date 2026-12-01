@@ -120,11 +120,21 @@ export function DashboardMutationObserver() {
             successMessage(operation, "result" in payload ? payload.result : null),
             "success",
           );
-          if (operation === "workspace-switch") {
-            clearOfflineCheckInQueue();
-            clearOfflineVenuGuestPassData();
-          }
           if (target.origin === window.location.origin) {
+            if (operation === "workspace-switch") {
+              try {
+                clearOfflineCheckInQueue();
+              } catch (error) {
+                console.error("Offline check-in data could not be cleared during workspace switch.", error);
+              }
+              try {
+                clearOfflineVenuGuestPassData();
+              } catch (error) {
+                console.error("Offline guest data could not be cleared during workspace switch.", error);
+              }
+              window.location.replace(target.href);
+              return;
+            }
             const destination = `${target.pathname}${target.search}${target.hash}`;
             const currentLocation = `${window.location.pathname}${window.location.search}${window.location.hash}`;
             if (destination === currentLocation) router.refresh();

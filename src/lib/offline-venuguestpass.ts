@@ -6,8 +6,8 @@ export const offlineVenuGuestPassIdentityKey = "venguestpass-offline-identity-v1
 
 export function clearOfflineVenuGuestPassData() {
   if (typeof window === "undefined") return;
-  window.localStorage.removeItem(offlineVenuGuestPassCacheKey);
   window.localStorage.removeItem(offlineVenuGuestPassIdentityKey);
+  window.localStorage.removeItem(offlineVenuGuestPassCacheKey);
   window.localStorage.removeItem(offlineVenuGuestPassQueueKey);
 }
 
