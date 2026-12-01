@@ -82,7 +82,8 @@ function harness({ role = "ADMIN", workspace = "workspace-1", branding = { color
 test("saves a logo without overwriting other event branding", async () => {
   const { calls, save } = harness();
   const result = await save(logo);
-  assert.equal(result.logo, storedLogo);
+  assert.equal(result.success, "Event logo saved.");
+  assert.equal(Object.hasOwn(result, "logo"), false);
   assert.deepEqual(calls.lookups[0], { id: "event-1", workspaceId: "workspace-1", archivedAt: null });
   assert.deepEqual(calls.updates[0].update.customBranding, { color: "green", logo: storedLogo });
   assert.equal(calls.logs[0].data.action, "event.logo_updated");

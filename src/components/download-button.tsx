@@ -111,6 +111,10 @@ export function DownloadButton({
         const fileType = contentType.split("/").at(-1)?.toUpperCase() ?? "file";
         throw new DownloadError(t(`The server did not return a ${fileType} file.`));
       }
+      if (usedDirectFallback || !backgroundJob) {
+        setStatus(t("Downloading..."));
+        if (toastId) updateToast(toastId, t("Downloading..."), "loading");
+      }
 
       const contentLength = Number(response.headers.get("content-length"));
       const encoding = response.headers.get("content-encoding");

@@ -560,7 +560,7 @@ export async function saveEventLogoAction(
       return { error: "That logo could not be saved. Choose another image." };
     }
     try {
-      const avif = await convertImageToAvif(bytes, { maxDimension: 512, quality: 65 });
+      const avif = await convertImageToAvif(bytes, { maxDimension: 512, quality: 65, effort: 2 });
       logo = `${eventLogoPrefix}${avif.toString("base64")}`;
       if (logo.length > maxEventLogoDataLength) {
         return { error: "This image is too large after compression. Choose another image." };
@@ -603,7 +603,10 @@ export async function saveEventLogoAction(
 
   revalidatePath(`/dashboard/events/${eventId}`);
   revalidatePath(`/register/${eventId}`);
-  return { success: remove ? "Event logo removed." : "Event logo saved.", logo };
+  return {
+    success: remove ? "Event logo removed." : "Event logo saved.",
+    ...(remove ? { logo: null } : {}),
+  };
 }
 
 export async function uploadEventAttachmentAction(

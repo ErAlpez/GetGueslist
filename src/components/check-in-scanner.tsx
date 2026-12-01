@@ -3,7 +3,11 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Html5QrcodeScanner } from "html5-qrcode";
+import {
+  Html5QrcodeScanner,
+  Html5QrcodeScannerState,
+  Html5QrcodeSupportedFormats,
+} from "html5-qrcode";
 import { AlertTriangle, ArrowRight, Check, ChevronDown, LoaderCircle, Search, ScanLine, Volume2, VolumeX, X } from "lucide-react";
 import { usePreferences } from "@/components/preferences-provider";
 import { CheckInEventSwitcher, type CheckInEventOption } from "@/components/check-in-event-switcher";
@@ -110,6 +114,8 @@ export function CheckInScanner({
   const scannedRef = useRef(false);
   const lastScanRef = useRef<{ key: string; at: number } | null>(null);
   const scanReadyTimerRef = useRef<number | null>(null);
+  const activityRefreshTimerRef = useRef<number | null>(null);
+  const scannerRef = useRef<Html5QrcodeScanner | null>(null);
   const [deviceId] = useState(() =>
     typeof window === "undefined" ? "browser-scanner" : createCheckInId(),
   );
@@ -122,6 +128,13 @@ export function CheckInScanner({
   const activeCheckpointId = checkpoints.some((checkpoint) => checkpoint.id === checkpointId) ? checkpointId : "";
   const activeCheckpoint = checkpoints.find((checkpoint) => checkpoint.id === activeCheckpointId);
   const activeCheckpointRef = useRef(activeCheckpointId);
+  const refreshActivityAfterIdle = useCallback(() => {
+    if (activityRefreshTimerRef.current !== null) window.clearTimeout(activityRefreshTimerRef.current);
+    activityRefreshTimerRef.current = window.setTimeout(() => {
+      activityRefreshTimerRef.current = null;
+      router.refresh();
+    }, 5_000);
+  }, [router]);
 
   useLayoutEffect(() => {
     activeCheckpointRef.current = activeCheckpointId;
@@ -163,6 +176,8 @@ export function CheckInScanner({
     if (lastScanRef.current?.key === scanKey && Date.now() - lastScanRef.current.at < 3_000) return;
     lastScanRef.current = { key: scanKey, at: Date.now() };
     processingRef.current = true;
+    const scanner = scannerRef.current;
+    if (scanner?.getState() === Html5QrcodeScannerState.SCANNING) scanner.pause(true);
     setChecking(true);
     setRetrying(false);
     setResult(null);
@@ -217,7 +232,7 @@ export function CheckInScanner({
       const succeeded = response.ok && (payload.result === "checked_in" || payload.result === "claimed");
       notify(succeeded);
       updateToast(toastId, payload.message ?? (succeeded ? "Check-in complete." : "This ticket could not be checked in."), succeeded ? "success" : "error");
-      if (payload.result === "checked_in" || payload.result === "claimed") router.refresh();
+      if (payload.result === "checked_in" || payload.result === "claimed") refreshActivityAfterIdle();
       if (payload.result === "checked_in" || payload.result === "already_checked_in") {
         setSearchResult((current) => current && ({
           ...current,
@@ -252,9 +267,11 @@ export function CheckInScanner({
       scanReadyTimerRef.current = window.setTimeout(() => {
         scanReadyTimerRef.current = null;
         scannedRef.current = false;
-      }, 1_200);
+        const scanner = scannerRef.current;
+        if (scanner?.getState() === Html5QrcodeScannerState.PAUSED) scanner.resume();
+      }, 250);
     }
-  }, [activeCheckpointId, deviceId, eventId, notify, queueOwnerKey, router]);
+  }, [activeCheckpointId, deviceId, eventId, notify, queueOwnerKey, refreshActivityAfterIdle]);
 
   const checkInRef = useRef(checkIn);
   useLayoutEffect(() => {
@@ -276,9 +293,15 @@ export function CheckInScanner({
 
       scanner = new Html5QrcodeScanner(
         "venuguestpass-qr-reader",
-        { fps: 8, qrbox: { width: 220, height: 220 }, rememberLastUsedCamera: true },
+        {
+          fps: 10,
+          qrbox: { width: 220, height: 220 },
+          formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
+          rememberLastUsedCamera: true,
+        },
         false,
       );
+      scannerRef.current = scanner;
       scanner.render(
         (decodedText) => {
           if (scannedRef.current) return;
@@ -294,7 +317,9 @@ export function CheckInScanner({
     return () => {
       window.clearTimeout(initTimer);
       if (scanReadyTimerRef.current !== null) window.clearTimeout(scanReadyTimerRef.current);
+      if (activityRefreshTimerRef.current !== null) window.clearTimeout(activityRefreshTimerRef.current);
       if (!scanner) return;
+      scannerRef.current = null;
       void scanner.clear().catch((error: unknown) => {
         console.error("Could not stop the QR scanner cleanly:", error);
       });

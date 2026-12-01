@@ -125,6 +125,7 @@ test("check-in retries replay the server receipt without duplicating attendance 
   let receipt = null;
   let attendanceCount = 0;
   let certificateQueueCount = 0;
+  let certificateStatusReads = 0;
   let transactionOptions;
   const attendee = { firstName: "Ada", lastName: "Lovelace" };
   const prisma = {
@@ -132,7 +133,10 @@ test("check-in retries replay the server receipt without duplicating attendance 
       findUnique: async () => receipt,
     },
     automatedEmailDelivery: {
-      findUnique: async () => ({ status: "PENDING" }),
+      findUnique: async () => {
+        certificateStatusReads += 1;
+        return { status: "PENDING" };
+      },
     },
     $transaction: async (callback, options) => {
       transactionOptions = options;
@@ -229,6 +233,8 @@ test("check-in retries replay the server receipt without duplicating attendance 
   assert.equal(retry.status, 200);
   assert.equal(firstPayload.checkedInAt, checkinAt.toISOString());
   assert.equal(retryPayload.checkedInAt, checkinAt.toISOString());
+  assert.equal(firstPayload.certificateEmailStatus, "queued");
+  assert.equal(certificateStatusReads, 1);
   assert.equal(attendanceCount, 1);
   assert.equal(certificateQueueCount, 1);
   assert.deepEqual(transactionOptions, { maxWait: 10_000, timeout: 15_000 });

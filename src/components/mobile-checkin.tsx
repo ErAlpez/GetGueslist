@@ -100,6 +100,7 @@ function MobileCheckinScanner({
   const processingRef = useRef(false);
   const lastScanRef = useRef<{ key: string; at: number } | null>(null);
   const resumeTimerRef = useRef<number | null>(null);
+  const activityRefreshTimerRef = useRef<number | null>(null);
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraStarting, setCameraStarting] = useState(false);
   const [checking, setChecking] = useState(false);
@@ -111,6 +112,13 @@ function MobileCheckinScanner({
   const activeCheckpointId = checkpoints.some((checkpoint) => checkpoint.id === checkpointId) ? checkpointId : "";
   const cameraStartingRef = useRef(false);
   const mountedRef = useRef(false);
+  const refreshActivityAfterIdle = useCallback(() => {
+    if (activityRefreshTimerRef.current !== null) window.clearTimeout(activityRefreshTimerRef.current);
+    activityRefreshTimerRef.current = window.setTimeout(() => {
+      activityRefreshTimerRef.current = null;
+      router.refresh();
+    }, 5_000);
+  }, [router]);
 
   const finishScan = useCallback((message: string, success: boolean, shouldResume: boolean) => {
     setChecking(false);
@@ -126,7 +134,7 @@ function MobileCheckinScanner({
         processingRef.current = false;
         setResult(null);
       }
-    }, success ? 1500 : 1700);
+    }, success ? 300 : 500);
   }, [notify]);
 
   const handleScan = useCallback(async (decodedText: string) => {
@@ -186,7 +194,7 @@ function MobileCheckinScanner({
         }
         return;
       }
-      if (payload.result === "checked_in" || payload.result === "claimed") router.refresh();
+      if (payload.result === "checked_in" || payload.result === "claimed") refreshActivityAfterIdle();
       if (response.status === 401 || response.status === 403) {
         updateToast(toastId, payload.message ?? "This phone no longer has access to check in.", "error");
         setBlocked(true);
@@ -221,7 +229,7 @@ function MobileCheckinScanner({
     } finally {
       setRetrying(false);
     }
-  }, [activeCheckpointId, eventId, finishScan, queueOwnerKey, router]);
+  }, [activeCheckpointId, eventId, finishScan, queueOwnerKey, refreshActivityAfterIdle]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -246,6 +254,7 @@ function MobileCheckinScanner({
       mountedRef.current = false;
       document.removeEventListener("visibilitychange", stopWhenHidden);
       if (resumeTimerRef.current !== null) window.clearTimeout(resumeTimerRef.current);
+      if (activityRefreshTimerRef.current !== null) window.clearTimeout(activityRefreshTimerRef.current);
       const scanner = scannerRef.current;
       if (!scanner) return;
       if (scanner.isScanning) {
@@ -294,7 +303,7 @@ function MobileCheckinScanner({
       await scanner.start(
         { facingMode: "environment" },
         {
-          fps: 3,
+          fps: 6,
           qrbox: { width: 180, height: 180 },
           aspectRatio: 1,
           disableFlip: true,

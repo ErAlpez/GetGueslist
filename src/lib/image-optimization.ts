@@ -3,11 +3,12 @@ import sharp from "sharp";
 type AvifOptions = {
   maxDimension: number;
   quality?: number;
+  effort?: number;
 };
 
 export async function convertImageToAvif(
   image: Uint8Array,
-  { maxDimension, quality = 65 }: AvifOptions,
+  { maxDimension, quality = 65, effort = 5 }: AvifOptions,
 ) {
   const { data } = await sharp(image, { limitInputPixels: 40_000_000 })
     .rotate()
@@ -17,7 +18,7 @@ export async function convertImageToAvif(
       fit: "inside",
       withoutEnlargement: true,
     })
-    .avif({ quality, effort: 5 })
+    .avif({ quality, effort })
     .toBuffer({ resolveWithObject: true });
 
   if (data.length < 16 || data.toString("ascii", 4, 8) !== "ftyp" ||

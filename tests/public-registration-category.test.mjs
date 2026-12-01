@@ -320,3 +320,37 @@ test("guestlist export includes the saved details without dropping legacy column
   assert.match(csv, /"Existing company","Existing position"/);
   assert.match(csv, /"0","MALE"/);
 });
+
+test("direct guest export returns its stream before loading the export rows", async () => {
+  let resolveRows;
+  let queryStarted = false;
+  const route = load("src/app/api/guestlist/export/route.ts", {
+    "@/lib/workspace": { getWorkspaceContext: async () => ({ workspace: { id: "workspace-1" }, membership: { role: "OWNER" }, subscription: { plan: { features: ["csv_exports", "workspace_exports", "checkin_activity"] } } }) },
+    "@/lib/prisma": {
+      getPrisma: () => ({
+        event: { findFirst: async () => ({ id: "event-1" }) },
+        eventRegistration: {
+          findMany: () => {
+            queryStarted = true;
+            return new Promise((resolve) => { resolveRows = resolve; });
+          },
+        },
+      }),
+    },
+    "@/lib/date-range": { parseDateParam: () => undefined, exclusiveDateEnd: () => undefined },
+  });
+
+  const response = await route.GET(new Request("http://localhost/api/guestlist/export?event=event-1"));
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("content-type"), "text/csv; charset=utf-8");
+
+  const reader = response.body.getReader();
+  const header = await reader.read();
+  assert.match(new TextDecoder().decode(header.value), /First name.*Last name/);
+  const nextChunk = reader.read();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(queryStarted, true);
+
+  resolveRows([]);
+  assert.equal((await nextChunk).done, true);
+});

@@ -108,8 +108,9 @@ export function EventLogoForm({ eventId, logo }: { eventId: string; logo: string
   }
 
   const savedLogo = state.logo !== undefined ? state.logo : logo;
-  const visibleImageData = state.success && submittedImageData === imageData ? "" : imageData;
-  const preview = visibleImageData || savedLogo;
+  const savedCurrentImage = Boolean(state.success && imageData && submittedImageData === imageData);
+  const visibleImageData = savedCurrentImage ? "" : imageData;
+  const preview = state.logo === null ? null : savedCurrentImage ? imageData : visibleImageData || savedLogo;
   return (
     <form action={formAction} className="event-logo-form" data-toast-managed>
       <div className="event-logo-preview" role="img" aria-label={t("Event logo preview")}>

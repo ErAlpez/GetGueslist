@@ -103,9 +103,51 @@ test("failed background CSV export falls back to the authorized direct export ro
     assert.equal(downloadCalls[1].url.searchParams.get("event"), "event-1");
     assert.equal(downloadCalls[1].init.method, undefined);
     assert.equal(downloaded, true);
+    assert.ok(toastEvents.some((event) => event[0] === "update" && event[2] === "Downloading..." && event[3] === "loading"));
     assert.ok(toastEvents.some((event) =>
       event[0] === "update" && event[2] === "CSV export downloaded directly after background export failed." && event[3] === "success",
     ));
+  } finally {
+    globalThis.window = originalGlobals.window;
+    globalThis.document = originalGlobals.document;
+    globalThis.setTimeout = originalGlobals.setTimeout;
+    URL.createObjectURL = originalGlobals.createObjectURL;
+    URL.revokeObjectURL = originalGlobals.revokeObjectURL;
+  }
+});
+
+test("attendee CSV export downloads directly without queuing a background job", async () => {
+  const originalGlobals = {
+    window: globalThis.window,
+    document: globalThis.document,
+    setTimeout: globalThis.setTimeout,
+    createObjectURL: URL.createObjectURL,
+    revokeObjectURL: URL.revokeObjectURL,
+  };
+  let downloaded = false;
+  const link = { click: () => { downloaded = true; }, remove: () => {} };
+  const { DownloadButton, downloadCalls } = loadButton(
+    [new Response("First name,Last name\r\nAda,Lovelace", { headers: { "Content-Type": "text/csv; charset=utf-8" } })],
+    null,
+  );
+  globalThis.window = { location: { origin: "https://app.example" }, setTimeout: () => 1 };
+  globalThis.document = { createElement: () => link, body: { append: () => {} } };
+  globalThis.setTimeout = () => 1;
+  URL.createObjectURL = () => "blob:export";
+  URL.revokeObjectURL = () => {};
+
+  try {
+    const tree = DownloadButton({
+      href: "/api/guestlist/export?event=event-1",
+      label: "Export CSV",
+    });
+    await clickAndWait(findButton(tree));
+
+    assert.equal(downloadCalls.length, 1);
+    assert.equal(downloadCalls[0].url.pathname, "/api/guestlist/export");
+    assert.equal(downloadCalls[0].url.searchParams.get("event"), "event-1");
+    assert.equal(downloadCalls[0].init.method, undefined);
+    assert.equal(downloaded, true);
   } finally {
     globalThis.window = originalGlobals.window;
     globalThis.document = originalGlobals.document;

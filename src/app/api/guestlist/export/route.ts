@@ -46,86 +46,129 @@ export async function GET(request: Request) {
     return Response.json({ error: "The start date must be before the end date." }, { status: 400 });
   }
 
+  const prisma = getPrisma();
   if (eventId) {
-    const event = await getPrisma().event.findFirst({
+    const event = await prisma.event.findFirst({
       where: { id: eventId, workspaceId: context.workspace.id, archivedAt: null },
       select: { id: true },
     });
     if (!event) return Response.json({ error: "Event not found." }, { status: 404 });
   }
 
-  const registrations = await getPrisma().eventRegistration.findMany({
-    where: {
-      event: {
-        workspaceId: context.workspace.id,
-        ...(eventId ? { id: eventId } : {}),
-      },
-      ...(category ? { category } : {}),
-      ...((from || to) ? {
-        registeredAt: {
-          ...(from ? { gte: from } : {}),
-          ...(to ? { lt: exclusiveDateEnd(to) } : {}),
-        },
-      } : {}),
-      ...(query ? {
-        attendee: {
-          OR: [
-            { firstName: { contains: query, mode: "insensitive" as const } },
-            { lastName: { contains: query, mode: "insensitive" as const } },
-            { email: { contains: query, mode: "insensitive" as const } },
-          ],
-        },
-      } : {}),
+  const where = {
+    event: {
+      workspaceId: context.workspace.id,
+      ...(eventId ? { id: eventId } : {}),
     },
-    include: {
-      attendee: true,
-      event: { select: { name: true } },
-      ticket: {
-        select: {
-          displayId: true,
-          status: true,
-          attendanceLogs: {
-            where: { action: "CHECK_IN" },
-            orderBy: { createdAt: "desc" },
-            take: 1,
-            select: { createdAt: true },
+    ...(category ? { category } : {}),
+    ...((from || to) ? {
+      registeredAt: {
+        ...(from ? { gte: from } : {}),
+        ...(to ? { lt: exclusiveDateEnd(to) } : {}),
+      },
+    } : {}),
+    ...(query ? {
+      attendee: {
+        OR: [
+          { firstName: { contains: query, mode: "insensitive" as const } },
+          { lastName: { contains: query, mode: "insensitive" as const } },
+          { email: { contains: query, mode: "insensitive" as const } },
+        ],
+      },
+    } : {}),
+  };
+  const columns = [
+    "First name", "Last name", "Email", "Phone", "Company", "Position", "Event", "Category",
+    "RSVP", "Meal", "Sessions", "Ticket ID",
+    ...(canViewTicketStatus ? ["Ticket status"] : []),
+    "Registration date", "Check-in time", "Age", "Gender",
+  ];
+  const pageSize = 1_000;
+  const encoder = new TextEncoder();
+  let cursor: string | undefined;
+  const csv = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(encoder.encode(`\uFEFF${columns.map(csvCell).join(",")}\r\n`));
+    },
+    async pull(controller) {
+      try {
+        const registrations = await prisma.eventRegistration.findMany({
+          where,
+          select: {
+            id: true,
+            registeredAt: true,
+            category: true,
+            rsvpStatus: true,
+            mealChoice: true,
+            sessionIds: true,
+            age: true,
+            gender: true,
+            attendee: {
+              select: {
+                firstName: true,
+                lastName: true,
+                email: true,
+                phone: true,
+                company: true,
+                position: true,
+              },
+            },
+            event: { select: { name: true } },
+            ticket: {
+              select: {
+                displayId: true,
+                status: true,
+                attendanceLogs: {
+                  where: { action: "CHECK_IN" },
+                  orderBy: { createdAt: "desc" },
+                  take: 1,
+                  select: { createdAt: true },
+                },
+              },
+            },
           },
-        },
-      },
+          orderBy: [{ registeredAt: "asc" }, { id: "asc" }],
+          take: pageSize,
+          ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+        });
+        if (!registrations.length) {
+          controller.close();
+          return;
+        }
+
+        const rows = registrations.map((registration) => [
+          registration.attendee.firstName,
+          registration.attendee.lastName,
+          registration.attendee.email,
+          registration.attendee.phone,
+          registration.attendee.company,
+          registration.attendee.position,
+          registration.event.name,
+          registration.category,
+          registration.rsvpStatus,
+          registration.mealChoice,
+          (registration.sessionIds ?? []).join("; "),
+          registration.ticket?.displayId ?? "",
+          ...(canViewTicketStatus ? [registration.ticket?.status ?? ""] : []),
+          registration.registeredAt.toISOString(),
+          registration.ticket?.attendanceLogs[0]?.createdAt.toISOString() ?? "",
+          registration.age,
+          registration.gender,
+        ]);
+        controller.enqueue(encoder.encode(`${rows.map((row) => row.map(csvCell).join(",")).join("\r\n")}\r\n`));
+        if (registrations.length < pageSize) {
+          controller.close();
+          return;
+        }
+        cursor = registrations[registrations.length - 1].id;
+      } catch (error) {
+        console.error("Direct attendee CSV export stream failed.", error);
+        controller.error(error);
+      }
     },
-    orderBy: { registeredAt: "asc" },
   });
 
-  const rows = [
-    [
-      "First name", "Last name", "Email", "Phone", "Company", "Position", "Event", "Category",
-      "RSVP", "Meal", "Sessions", "Ticket ID",
-      ...(canViewTicketStatus ? ["Ticket status"] : []),
-      "Registration date", "Check-in time", "Age", "Gender",
-    ],
-    ...registrations.map((registration) => [
-      registration.attendee.firstName,
-      registration.attendee.lastName,
-      registration.attendee.email,
-      registration.attendee.phone,
-      registration.attendee.company,
-      registration.attendee.position,
-      registration.event.name,
-      registration.category,
-      registration.rsvpStatus,
-      registration.mealChoice,
-      (registration.sessionIds ?? []).join("; "),
-      registration.ticket?.displayId ?? "",
-      ...(canViewTicketStatus ? [registration.ticket?.status ?? ""] : []),
-      registration.registeredAt.toISOString(),
-      registration.ticket?.attendanceLogs[0]?.createdAt.toISOString() ?? "",
-      registration.age,
-      registration.gender,
-    ]),
-  ];
-  const csv = rows.map((row) => row.map(csvCell).join(",")).join("\r\n");
-
-  return new Response(`\uFEFF${csv}`, {
+  return new Response(csv, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
       "Content-Disposition": 'attachment; filename="attendees-export.csv"',

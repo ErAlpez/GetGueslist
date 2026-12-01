@@ -450,6 +450,7 @@ export async function POST(request: Request) {
       attendeeName: `${ticket.registration.attendee.firstName} ${ticket.registration.attendee.lastName}`,
       eventName: ticket.registration.event.name,
       checkedInAt: attendance.createdAt.toISOString(),
+      certificateEmailStatus: ticket.registration.attendee.email ? "queued" as const : "no_email" as const,
       replayed: false,
     };
     }, { maxWait: 10_000, timeout: 15_000 });
@@ -487,23 +488,27 @@ export async function POST(request: Request) {
     return Response.json({ result: "invalid_request", message: "This ticket could not be checked in." }, { status: 500 });
   }
 
-  const certificateDelivery = await prisma.automatedEmailDelivery.findUnique({
-    where: {
-      registrationId_kind: {
-        registrationId: result.registrationId,
-        kind: "ATTENDANCE_CERTIFICATE",
+  let certificateEmailStatus: "queued" | "no_email" | "sent" | "failed" | "generating" | undefined =
+    result.certificateEmailStatus;
+  if (!certificateEmailStatus) {
+    const certificateDelivery = await prisma.automatedEmailDelivery.findUnique({
+      where: {
+        registrationId_kind: {
+          registrationId: result.registrationId,
+          kind: "ATTENDANCE_CERTIFICATE",
+        },
       },
-    },
-    select: { status: true },
-  });
-  const certificateEmailStatus = certificateDelivery?.status === "SENT"
-    ? "sent"
-    : certificateDelivery?.status === "FAILED"
-      ? "failed"
-      : certificateDelivery?.status === "PROCESSING"
-        ? "generating"
-        : certificateDelivery
-          ? "queued"
-          : "no_email";
+      select: { status: true },
+    });
+    certificateEmailStatus = certificateDelivery?.status === "SENT"
+      ? "sent"
+      : certificateDelivery?.status === "FAILED"
+        ? "failed"
+        : certificateDelivery?.status === "PROCESSING"
+          ? "generating"
+          : certificateDelivery
+            ? "queued"
+            : "no_email";
+  }
   return Response.json({ ...result, certificateEmailStatus }, { status: 200 });
 }

@@ -156,7 +156,7 @@ export default async function AttendeesPage({ searchParams }: AttendeesPageProps
   let exportControl = <span className="plan-gated-label">CSV export requires Starter</span>;
   if (canExportCsv) {
     if (requestedEventId || canExportWorkspace) {
-      exportControl = <DownloadButton backgroundJob href="/api/guestlist/export" label="Export CSV" useFormFilters />;
+      exportControl = <DownloadButton href="/api/guestlist/export" label="Export CSV" useFormFilters />;
     } else {
       exportControl = <span className="plan-gated-label">Select an event to export; workspace-wide exports require Max</span>;
     }
