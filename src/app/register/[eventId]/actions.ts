@@ -61,7 +61,9 @@ export async function registerForEventAction(
   const ticketId = randomUUID();
   const ticketToken = createTicketToken(ticketId);
   const ticketTokenHash = hashTicketToken(ticketToken);
-  const result = await prisma.$transaction(async (transaction) => {
+  let result;
+  try {
+    result = await prisma.$transaction(async (transaction) => {
     const event = await transaction.event.findFirst({
       where: { id: input.eventId, archivedAt: null },
       select: {
@@ -243,7 +245,21 @@ export async function registerForEventAction(
       },
     });
     return { ticketToken, event, displayId: registration.ticket.displayId };
-  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    }, {
+      isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+      maxWait: 10_000,
+      timeout: 15_000,
+    });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2028") {
+      console.error("Public event registration transaction expired.", {
+        eventId: input.eventId,
+        code: error.code,
+      });
+      return { error: "Registration took too long to complete. Please try again. If this keeps happening, contact the event organizer." };
+    }
+    throw error;
+  }
 
   if ("error" in result) return { error: result.error };
   const ticketPath = `/t/${encodeURIComponent(result.ticketToken)}`;

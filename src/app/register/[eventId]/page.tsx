@@ -19,6 +19,7 @@ type PublicRegistrationPageProps = {
 };
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 30;
 export const metadata = {
   title: "Event registration",
   robots: { index: false, follow: false },

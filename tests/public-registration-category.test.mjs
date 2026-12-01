@@ -28,6 +28,14 @@ const details = load("src/lib/registration-details.ts");
 const localization = load("src/lib/localization.ts");
 process.env.NEXT_PUBLIC_APP_URL = "https://guestlist.example.test";
 
+class TestPrismaClientKnownRequestError extends Error {
+  constructor(message, { code, meta } = {}) {
+    super(message);
+    this.code = code;
+    this.meta = meta;
+  }
+}
+
 test("public form offers the manual categories and defaults to General", () => {
   const form = load("src/components/public-registration-form.tsx", {
     react: { ...React, useActionState: () => [{}, () => {}, false] },
@@ -57,10 +65,16 @@ test("existing custom questions remain on the public registration form", () => {
   assert.match(html, /<input(?=[^>]*name="question_question-1")(?=[^>]*required="")[^>]*>/);
 });
 
-function registrationHarness({ manual = false, existingAttendee = false, emailFails = false } = {}) {
+function registrationHarness({
+  manual = false,
+  existingAttendee = false,
+  emailFails = false,
+  transactionError = null,
+} = {}) {
   const created = {};
   const sentEmails = [];
   let committed = false;
+  let transactionOptions;
   const transaction = {
     event: { findFirst: async () => ({ id: "event-1", name: "Test event", timezone: "UTC", startsAt: new Date("2098-12-30"), workspaceId: "workspace-1", capacity: null, endsAt: new Date("2099-01-01"), registrationDeadline: null, status: "PUBLISHED", visibility: "PUBLIC", settings: null, registrationForm: null }) },
     subscription: { findUnique: async () => ({ plan: { attendeePerEventLimit: null } }) },
@@ -79,8 +93,20 @@ function registrationHarness({ manual = false, existingAttendee = false, emailFa
     ticket: { create: async ({ data }) => { created.ticket = data; return { id: data.id, displayId: "12345678" }; } },
   };
   const action = load(manual ? "src/app/dashboard/attendees/actions.ts" : "src/app/register/[eventId]/actions.ts", {
+    "@prisma/client": {
+      Prisma: {
+        TransactionIsolationLevel: { Serializable: "Serializable" },
+        PrismaClientKnownRequestError: TestPrismaClientKnownRequestError,
+      },
+    },
     "next/navigation": { redirect: (url) => { throw new Error(`redirect:${url}`); } },
-    "@/lib/prisma": { getPrisma: () => ({ $transaction: async (callback) => { const result = await callback(transaction); committed = true; return result; } }) },
+    "@/lib/prisma": { getPrisma: () => ({ $transaction: async (callback, options) => {
+      transactionOptions = options;
+      if (transactionError) throw transactionError;
+      const result = await callback(transaction);
+      committed = true;
+      return result;
+    } }) },
     "@/lib/registration-form": {},
     "@/lib/tickets": { createTicketToken: () => "ticket-token", hashTicketToken: () => "hash" },
     "@/lib/attendee-categories": categories,
@@ -127,7 +153,7 @@ function registrationHarness({ manual = false, existingAttendee = false, emailFa
     },
     "@/lib/workspace": { getWorkspaceContext: async () => ({ workspace: { id: "workspace-1" }, user: { id: "user-1" }, membership: { role: "MANAGER" } }) },
   })[manual ? "registerAttendeeAction" : "registerForEventAction"];
-  return { action, created, sentEmails };
+  return { action, created, sentEmails, get transactionOptions() { return transactionOptions; } };
 }
 
 function input(category) {
@@ -153,6 +179,31 @@ test("public registration emails the committed ticket to the submitted address",
   assert.equal(h.sentEmails[0].to, "alex@example.test");
   assert.equal(h.sentEmails[0].ticketUrl, "https://guestlist.example.test/t/ticket-token");
   assert.equal(h.sentEmails[0].ticketId, "12345678");
+});
+
+test("public registration uses a longer transaction budget and reports an expired transaction inline", async () => {
+  const transactionError = new TestPrismaClientKnownRequestError("Transaction expired.", {
+    code: "P2028",
+    meta: { error: "Transaction not found." },
+  });
+  const h = registrationHarness({ transactionError });
+  const originalConsoleError = console.error;
+  console.error = () => {};
+  try {
+    const result = await h.action({}, input("GENERAL"));
+    assert.deepEqual(result, {
+      error: "Registration took too long to complete. Please try again. If this keeps happening, contact the event organizer.",
+    });
+  } finally {
+    console.error = originalConsoleError;
+  }
+  assert.deepEqual(h.transactionOptions, {
+    isolationLevel: "Serializable",
+    maxWait: 10_000,
+    timeout: 15_000,
+  });
+  assert.equal(h.created.registration, undefined);
+  assert.equal(h.sentEmails.length, 0);
 });
 
 test("failed email delivery retains the registration and redirects to a warning", async () => {
