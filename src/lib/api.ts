@@ -1,5 +1,7 @@
 export type JsonObject = Record<string, unknown>;
 
+const checkinRequestTimeoutMs = 28_000;
+
 export async function apiRequest(path: string, init?: RequestInit): Promise<Response> {
   return fetch(path, init);
 }
@@ -43,7 +45,7 @@ export async function validateCheckInWithRetry(
 
     try {
       const response = await apiPostResponse("/api/check-in/validate", body, {
-        signal: AbortSignal.timeout(6_000),
+        signal: AbortSignal.timeout(checkinRequestTimeoutMs),
         cache: "no-store",
       });
       if (response.status < 500 || attempt === retryDelays.length) return response;

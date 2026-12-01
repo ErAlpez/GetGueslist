@@ -27,10 +27,16 @@ function loadTypeScript(file, mocks = {}) {
 test("check-in network retries reuse the same idempotency key", async () => {
   const originalFetch = globalThis.fetch;
   const originalNavigator = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  const originalTimeout = AbortSignal.timeout;
   const bodies = [];
+  const timeoutValues = [];
   let fetchCount = 0;
   let retryCount = 0;
   Object.defineProperty(globalThis, "navigator", { configurable: true, value: { onLine: true } });
+  AbortSignal.timeout = (milliseconds) => {
+    timeoutValues.push(milliseconds);
+    return originalTimeout(60_000);
+  };
   globalThis.fetch = async (_path, init) => {
     bodies.push(JSON.parse(init.body));
     fetchCount += 1;
@@ -46,9 +52,11 @@ test("check-in network retries reuse the same idempotency key", async () => {
     assert.equal(response.status, 200);
     assert.equal(fetchCount, 2);
     assert.equal(retryCount, 1);
+    assert.deepEqual(timeoutValues, [28_000, 28_000]);
     assert.deepEqual(bodies, [request, request]);
   } finally {
     globalThis.fetch = originalFetch;
+    AbortSignal.timeout = originalTimeout;
     if (originalNavigator) Object.defineProperty(globalThis, "navigator", originalNavigator);
     else delete globalThis.navigator;
   }
