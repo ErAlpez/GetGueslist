@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Bell, Check, Inbox, LoaderCircle, RefreshCw, UserRoundPlus, X } from "lucide-react";
 import { usePreferences } from "@/components/preferences-provider";
-import { showToast, updateToast } from "@/components/toast-provider";
 import { getNotifications, markNotificationsSeen } from "@/lib/api";
+import { markNotificationsOptimistically, rollbackOptimisticNotificationSeen } from "@/lib/notification-seen-state";
 import "./notification-popover.css";
 
 type NotificationKind = "registration" | "check_in";
@@ -81,6 +81,7 @@ export function NotificationPopover() {
   const notificationsInitializedRef = useRef(false);
   const audioContextRef = useRef<AudioContext | null>(null);
   const markingRef = useRef(new Set<string>());
+  const failedMarkingRef = useRef(new Set<string>());
   const mountedRef = useRef(false);
   const { locale, t } = usePreferences();
 
@@ -193,10 +194,27 @@ export function NotificationPopover() {
 
   useEffect(() => {
     if (!open) return;
-    const ids = notifications.filter((notification) => !notification.seenAt && !markingRef.current.has(notification.id)).map((notification) => notification.id);
+    const ids = notifications
+      .filter((notification) =>
+        !notification.seenAt
+        && !markingRef.current.has(notification.id)
+        && !failedMarkingRef.current.has(notification.id),
+      )
+      .map((notification) => notification.id);
     if (!ids.length) return;
     ids.forEach((id) => markingRef.current.add(id));
-    const toastId = showToast(t("Marking notifications as seen..."));
+    const idSet = new Set(ids);
+    const optimisticSeenAt = new Date().toISOString();
+    const optimistic = markNotificationsOptimistically(
+      notificationsRef.current,
+      idSet,
+      optimisticSeenAt,
+    );
+    notificationsRef.current = optimistic;
+    setNotifications(optimistic);
+    setClock(Date.now());
+    setError("");
+
     async function markSeen() {
       try {
         const response = await markNotificationsSeen(ids);
@@ -211,14 +229,24 @@ export function NotificationPopover() {
           ...notification,
           seenAt: seen.get(notification.id) ?? notification.seenAt,
         }));
+        ids.forEach((id) => failedMarkingRef.current.delete(id));
         notificationsRef.current = updated;
         setNotifications(updated);
         setClock(Date.now());
         setError("");
-        updateToast(toastId, t("Notifications marked as seen."), "success");
       } catch {
-        if (mountedRef.current) setError(t("Could not mark notifications as seen."));
-        updateToast(toastId, t("Could not mark notifications as seen."), "error");
+        if (mountedRef.current) {
+          ids.forEach((id) => failedMarkingRef.current.add(id));
+          const rolledBack = rollbackOptimisticNotificationSeen(
+            notificationsRef.current,
+            idSet,
+            optimisticSeenAt,
+          );
+          notificationsRef.current = rolledBack;
+          setNotifications(rolledBack);
+          setClock(Date.now());
+          setError(t("Could not mark notifications as seen."));
+        }
       } finally {
         ids.forEach((id) => markingRef.current.delete(id));
       }
@@ -292,6 +320,7 @@ export function NotificationPopover() {
     const nextOpen = !open;
     setOpen(nextOpen);
     if (nextOpen) {
+      failedMarkingRef.current.clear();
       setError("");
       if (notifications.length === 0) setLoading(true);
       setRefreshKey((current) => current + 1);
@@ -299,6 +328,7 @@ export function NotificationPopover() {
   }
 
   function retryLoading() {
+    failedMarkingRef.current.clear();
     setLoading(true);
     setError("");
     setRefreshKey((current) => current + 1);

@@ -9,6 +9,7 @@ import ts from "typescript";
 const require = createRequire(import.meta.url);
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const source = fs.readFileSync(path.join(root, "src/app/api/notifications/route.ts"), "utf8");
+const popoverSource = fs.readFileSync(path.join(root, "src/components/notification-popover.tsx"), "utf8");
 const output = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
 }).outputText;
@@ -76,6 +77,11 @@ function request(ids, contentType = "application/json") {
     body: JSON.stringify({ ids }),
   });
 }
+
+test("opening the notification popover does not show success or loading toasts", () => {
+  assert.doesNotMatch(popoverSource, /\b(?:showToast|updateToast)\b/);
+  assert.match(popoverSource, /className=\{`notification-trigger[\s\S]*?data-toast-managed="true"/);
+});
 
 test("seen state persists per user and repeated views preserve the original timestamp", async () => {
   const h = harness();
