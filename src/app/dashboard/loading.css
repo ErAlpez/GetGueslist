@@ -516,3 +516,281 @@
     animation: none;
   }
 }
+
+.dashboard-overview-skeleton {
+  gap: 13px;
+}
+
+.dashboard-loading-page-heading {
+  min-height: 82px;
+}
+
+.dashboard-loading-page-heading > div {
+  display: grid;
+  justify-items: start;
+  gap: 9px;
+}
+
+.dashboard-loading-heading-action {
+  width: 110px;
+  height: 36px;
+  flex: 0 0 auto;
+}
+
+.dashboard-loading-stat-cards {
+  margin-bottom: 1px;
+}
+
+.dashboard-loading-stat-label {
+  width: 84px;
+  height: 8px;
+}
+
+.dashboard-loading-stat-value {
+  width: 48px;
+  height: 48px;
+  margin-top: 6px;
+  border-radius: 50%;
+}
+
+.dashboard-loading-stat-note {
+  width: 105px;
+  height: 7px;
+  margin-top: 2px;
+}
+
+.dashboard-loading-stat-icon {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 29px;
+  height: 29px;
+}
+
+.dashboard-loading-panel-title {
+  width: 104px;
+  height: 10px;
+}
+
+.dashboard-loading-panel-description {
+  width: 152px;
+  height: 8px;
+  margin-top: 5px;
+}
+
+.dashboard-loading-panel-action {
+  width: 45px;
+  height: 10px;
+  flex: 0 0 auto;
+}
+
+.dashboard-loading-event {
+  pointer-events: none;
+}
+
+.dashboard-loading-event-date {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+}
+
+.dashboard-loading-event-name {
+  width: min(190px, 72%);
+  height: 8px;
+}
+
+.dashboard-loading-event-meta {
+  width: min(145px, 58%);
+  height: 7px;
+}
+
+.dashboard-loading-event-status {
+  width: 49px;
+  height: 14px;
+  flex: 0 0 auto;
+}
+
+.dashboard-loading-event-count {
+  width: 34px;
+  height: 8px;
+  flex: 0 0 auto;
+}
+
+.dashboard-loading-plan-summary {
+  min-height: 50px;
+}
+
+.dashboard-loading-plan-icon {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+}
+
+.dashboard-loading-plan-summary > span:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.dashboard-loading-plan-name {
+  width: 76px;
+  height: 8px;
+}
+
+.dashboard-loading-plan-status {
+  width: 52px;
+  height: 7px;
+}
+
+.dashboard-loading-usage-label {
+  width: 92px;
+  height: 8px;
+}
+
+.dashboard-loading-usage-value {
+  width: 43px;
+  height: 8px;
+}
+
+.dashboard-loading-usage-bar {
+  width: 100%;
+  height: 5px;
+  margin-top: 7px;
+}
+
+.dashboard-loading-usage-secondary {
+  min-height: 10px;
+}
+
+.dashboard-loading-usage-footer {
+  width: min(175px, 70%);
+  height: 7px;
+}
+
+.dashboard-loading-registration-avatar {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  border-radius: 50%;
+}
+
+.dashboard-loading-registration-name {
+  width: min(135px, 70%);
+  height: 8px;
+}
+
+.dashboard-loading-registration-event {
+  width: min(110px, 58%);
+  height: 7px;
+}
+
+.dashboard-loading-registration-time {
+  width: 50px;
+  height: 7px;
+  flex: 0 0 auto;
+}
+
+.dashboard-loading-attendance {
+  min-height: 100px;
+}
+
+.dashboard-loading-attendance-value {
+  width: 92px;
+  height: 80px;
+}
+
+.dashboard-loading-attendance-caption {
+  width: 130px;
+  height: 8px;
+}
+
+.dashboard-loading-attendance-circle {
+  width: 82px;
+  height: 82px;
+  flex: 0 0 82px;
+  border-radius: 50%;
+}
+
+.dashboard-loading-attendance-bar {
+  width: 100%;
+  height: 6px;
+  margin-top: 10px;
+}
+
+.dashboard-loading-attendance-legend {
+  width: 100%;
+  height: 8px;
+}
+
+.dashboard-loading-chart {
+  display: flex;
+  height: 320px;
+  align-items: flex-end;
+  justify-content: space-around;
+  gap: 9px;
+  margin: 20px 2px 0;
+  border-bottom: 1px solid var(--dashboard-border, #e5ebe4);
+}
+
+.dashboard-loading-chart-column {
+  display: flex;
+  height: 100%;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.dashboard-loading-chart-value,
+.dashboard-loading-chart-label {
+  width: 28px;
+  height: 7px;
+  flex: 0 0 auto;
+}
+
+.dashboard-loading-chart-bar-wrap {
+  display: flex;
+  width: 100%;
+  min-height: 2px;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.dashboard-loading-chart-bar {
+  width: min(22px, 60%);
+  height: 100%;
+}
+
+.dashboard-loading-activity-icon {
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
+  border-radius: 50%;
+}
+
+.dashboard-loading-activity-name {
+  width: min(135px, 70%);
+  height: 8px;
+}
+
+.dashboard-loading-activity-event {
+  width: min(100px, 55%);
+  height: 7px;
+}
+
+.dashboard-loading-activity-time {
+  width: 38px;
+  height: 7px;
+  flex: 0 0 auto;
+}
+
+@media (max-width: 700px) {
+  .dashboard-loading-event-count {
+    display: none;
+  }
+
+  .dashboard-loading-chart {
+    height: 220px;
+  }
+}

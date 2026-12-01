@@ -1,6 +1,6 @@
 import "./loading.css";
-import { DashboardLoadingContent } from "@/components/dashboard-loading-content";
+import { DashboardRouteLoadingContent } from "@/components/dashboard-route-loading-content";
 
 export default function DashboardLoading() {
-  return <DashboardLoadingContent />;
+  return <DashboardRouteLoadingContent />;
 }
