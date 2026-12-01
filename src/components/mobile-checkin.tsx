@@ -7,7 +7,8 @@ import { Camera, Check, LoaderCircle, LogOut, Pause, ShieldCheck, Volume2, Volum
 import { localizeNode } from "@/lib/localization";
 import { OfflineCheckInQueue } from "@/components/offline-checkin-queue";
 import { queueOfflineCheckIn } from "@/lib/offline-checkin";
-import { createCheckInId, endMobileCheckIn, pairMobileCheckIn, validateCheckInWithRetry } from "@/lib/api";
+import { createCheckInId } from "@/lib/check-in-id";
+import { endMobileCheckIn, pairMobileCheckIn, validateCheckInWithRetry } from "@/lib/api";
 import { BrandMark } from "@/components/brand-mark";
 import { showToast, updateToast } from "@/components/toast-provider";
 import { useCheckInFeedback } from "@/components/use-check-in-feedback";

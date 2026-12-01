@@ -11,7 +11,8 @@ import { NfcCheckIn } from "@/components/nfc-checkin";
 import { OfflineCheckInQueue } from "@/components/offline-checkin-queue";
 import { localizeNode } from "@/lib/localization";
 import { queueOfflineCheckIn } from "@/lib/offline-checkin";
-import { createCheckInId, searchCheckIns, validateCheckInWithRetry } from "@/lib/api";
+import { createCheckInId } from "@/lib/check-in-id";
+import { searchCheckIns, validateCheckInWithRetry } from "@/lib/api";
 import { showToast, updateToast } from "@/components/toast-provider";
 import { useCheckInFeedback } from "@/components/use-check-in-feedback";
 

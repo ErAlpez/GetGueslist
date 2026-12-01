@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import type { WorkspaceRole } from "@prisma/client";
 import {
   BarChart3,
@@ -40,13 +40,6 @@ const workspaceNavigation = [
   { label: "Settings", href: "/dashboard/settings", section: "settings", icon: Settings2 },
 ] as const;
 
-const intentPrefetchRoutes = new Set([
-  "/dashboard/attendees",
-  "/dashboard/tickets",
-  "/dashboard/check-in",
-  "/dashboard/reports",
-]);
-
 export function AppSidebar({
   canContactSupport,
   isSuperAdmin,
@@ -59,13 +52,12 @@ export function AppSidebar({
   workspaceRole: WorkspaceRole;
 }) {
   const pathname = usePathname();
-  const router = useRouter();
   const { t } = usePreferences();
   const [collapsed, setCollapsed] = useState(false);
   const [pendingNavigation, setPendingNavigation] = useState<{ fromPath: string; href: string } | null>(null);
+  const [fullPrefetchRoutes, setFullPrefetchRoutes] = useState<Set<string>>(() => new Set());
   if (pendingNavigation && pendingNavigation.fromPath !== pathname) setPendingNavigation(null);
   const pendingHref = pendingNavigation?.fromPath === pathname ? pendingNavigation.href : null;
-  const prefetchedRoutes = useRef(new Set<string>());
   const navRef = useRef<HTMLElement>(null);
   const indicatorRef = useRef<HTMLSpanElement>(null);
   const collapseLabel = t(collapsed ? "Expand sidebar" : "Collapse sidebar");
@@ -76,9 +68,12 @@ export function AppSidebar({
   const adminPlansPending = pendingHref === adminPlansHref;
 
   function prefetchOnIntent(href: string) {
-    if (!intentPrefetchRoutes.has(href) || prefetchedRoutes.current.has(href)) return;
-    prefetchedRoutes.current.add(href);
-    router.prefetch(href);
+    setFullPrefetchRoutes((current) => {
+      if (current.has(href)) return current;
+      const next = new Set(current);
+      next.add(href);
+      return next;
+    });
   }
 
   function markNavigationPending(href: string) {
@@ -128,7 +123,9 @@ export function AppSidebar({
           className="app-brand"
           data-tooltip={collapsed ? t("VenuGuestPass home") : undefined}
           href="/dashboard"
-          prefetch="auto"
+          onFocus={() => prefetchOnIntent("/dashboard")}
+          onPointerEnter={() => prefetchOnIntent("/dashboard")}
+          prefetch={fullPrefetchRoutes.has("/dashboard") ? true : "auto"}
         >
           <BrandMark /><span className="app-brand-name">VenuGuestPass</span>
         </Link>
@@ -163,7 +160,7 @@ export function AppSidebar({
                   onNavigate={() => markNavigationPending(href)}
                   onFocus={() => prefetchOnIntent(href)}
                   onPointerEnter={() => prefetchOnIntent(href)}
-                  prefetch="auto"
+                  prefetch={fullPrefetchRoutes.has(href) ? true : "auto"}
                 >
                   <Icon size={16} strokeWidth={1.8} /><span>{t(label)}</span>
                 </Link>
@@ -189,7 +186,7 @@ export function AppSidebar({
                   onNavigate={() => markNavigationPending(href)}
                   onFocus={() => prefetchOnIntent(href)}
                   onPointerEnter={() => prefetchOnIntent(href)}
-                  prefetch="auto"
+                  prefetch={fullPrefetchRoutes.has(href) ? true : "auto"}
                 >
                   <Icon size={16} strokeWidth={1.8} /><span>{t(label)}</span>
                 </Link>
@@ -208,7 +205,9 @@ export function AppSidebar({
               data-tooltip={collapsed ? t("Plan management") : undefined}
               href={adminPlansHref}
               onNavigate={() => markNavigationPending(adminPlansHref)}
-              prefetch="auto"
+              onFocus={() => prefetchOnIntent(adminPlansHref)}
+              onPointerEnter={() => prefetchOnIntent(adminPlansHref)}
+              prefetch={fullPrefetchRoutes.has(adminPlansHref) ? true : "auto"}
             >
               <LockKeyhole size={16} strokeWidth={1.8} /><span>{t("Plan management")}</span>
             </Link>
