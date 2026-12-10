@@ -28,7 +28,7 @@ Requirements: Node.js 22.18+ and a PostgreSQL database.
    npm run db:seed
    ```
 
-   The seed creates the initial plan catalog and role-permission mappings. If `ENABLE_LOCAL_DEMO=true` is set (as in `.env.example`), it also creates a verified demo login: `demo@venuguestpass.local` / `VenuGuestPassDemo123!`, a sample event with 20 guests, and their QR tickets. The demo login is available at `/login/demo` while running in development. The demo account and sample data are never created when `NODE_ENV=production`. Signup also ensures the Free plan exists before creating a personal workspace.
+   The seed creates the initial plan catalog and role-permission mappings. If `ENABLE_LOCAL_DEMO=true` is set (as in `.env.example`), it also creates a verified demo login: `demo@venuguestpass.local` / `VenuGuestPassDemo123!`, a sample event with 20 guests, and their QR tickets. The demo login is available at `/login/demo` while running in development. The demo account and sample data are never created when `NODE_ENV=production`. Signup ensures the Free plan exists and creates a personal workspace with a private draft event, **Sample Tech Meetup — 25 Guests**, including 25 guests and active QR tickets for trying Check-in. The draft does not use the Free plan’s active-event allowance.
 
    Demo sign-in requires a reachable PostgreSQL database. If the account cannot sign in, confirm the migration completed and rerun `npm run db:seed`; a successful seed prints `Seeded local demo account`.
 

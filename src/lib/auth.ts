@@ -8,6 +8,7 @@ import { twoFactor } from "better-auth/plugins";
 import { headers } from "next/headers";
 import { after } from "next/server";
 import { getPrisma } from "@/lib/prisma";
+import { createWelcomeSampleEvent } from "@/lib/welcome-sample-event";
 
 function getTrustedOrigins(baseURL: string) {
   const parsedBaseURL = new URL(baseURL);
@@ -133,34 +134,37 @@ function createAuth(secret: string) {
               update: {},
             });
 
-            const workspace = await prisma.workspace.create({
-              data: {
-                name: `${createdUser.name}'s workspace`,
-                slug: `${createdUser.id}-workspace`,
-                ownerId: createdUser.id,
-                members: {
-                  create: {
-                    userId: createdUser.id,
-                    role: "OWNER",
+            await prisma.$transaction(async (transaction) => {
+              const workspace = await transaction.workspace.create({
+                data: {
+                  name: `${createdUser.name}'s workspace`,
+                  slug: `${createdUser.id}-workspace`,
+                  ownerId: createdUser.id,
+                  members: {
+                    create: {
+                      userId: createdUser.id,
+                      role: "OWNER",
+                    },
+                  },
+                  subscription: {
+                    create: {
+                      planId: freePlan.id,
+                      status: "ACTIVE",
+                    },
                   },
                 },
-                subscription: {
-                  create: {
-                    planId: freePlan.id,
-                    status: "ACTIVE",
-                  },
-                },
-              },
-            });
+              });
 
-            await prisma.activityLog.create({
-              data: {
-                workspaceId: workspace.id,
-                actorId: createdUser.id,
-                action: "workspace.created",
-                entityType: "workspace",
-                entityId: workspace.id,
-              },
+              await createWelcomeSampleEvent(transaction, workspace.id, createdUser.id);
+              await transaction.activityLog.create({
+                data: {
+                  workspaceId: workspace.id,
+                  actorId: createdUser.id,
+                  action: "workspace.created",
+                  entityType: "workspace",
+                  entityId: workspace.id,
+                },
+              });
             });
           },
         },

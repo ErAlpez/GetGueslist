@@ -7,9 +7,10 @@ import { fileURLToPath } from "node:url";
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
-function loadAuth() {
+function loadAuth(prisma = {}) {
   const scheduledTasks = [];
   const sentEmails = [];
+  const sampleEvents = [];
   let options;
   const mocks = {
     "server-only": {},
@@ -27,7 +28,10 @@ function loadAuth() {
     "next/headers": { headers: async () => new Headers() },
     "next/server": { after: (task) => scheduledTasks.push(task) },
     "@/lib/email": { sendAuthEmail: async (email) => sentEmails.push(email) },
-    "@/lib/prisma": { getPrisma: () => ({}) },
+    "@/lib/prisma": { getPrisma: () => prisma },
+    "@/lib/welcome-sample-event": {
+      createWelcomeSampleEvent: async (...args) => sampleEvents.push(args),
+    },
   };
   const source = fs.readFileSync(path.join(root, "src/lib/auth.ts"), "utf8");
   const output = ts.transpileModule(source, {
@@ -54,7 +58,7 @@ function loadAuth() {
     }
   }
 
-  return { options, scheduledTasks, sentEmails };
+  return { options, scheduledTasks, sentEmails, sampleEvents };
 }
 
 test("signup schedules a verification email without waiting for delivery", async () => {
@@ -75,5 +79,43 @@ test("signup schedules a verification email without waiting for delivery", async
     to: "attendee@example.test",
     subject: "Verify your VenuGuestPass email",
     url: "https://auth.example.test/verify-email?token=test",
+  }]);
+});
+
+test("new free workspaces are created with their sample event in the same transaction", async () => {
+  const createdWorkspace = {
+    id: "workspace-1",
+    data: null,
+  };
+  const activityLogs = [];
+  const transaction = {
+    workspace: {
+      create: async ({ data }) => {
+        createdWorkspace.data = data;
+        return { id: createdWorkspace.id };
+      },
+    },
+    activityLog: {
+      create: async ({ data }) => activityLogs.push(data),
+    },
+  };
+  const prisma = {
+    twoFactor: { create: async () => ({}) },
+    plan: { upsert: async () => ({ id: "free-plan" }) },
+    $transaction: async (callback) => callback(transaction),
+  };
+  const { options, sampleEvents } = loadAuth(prisma);
+
+  await options.databaseHooks.user.create.after({ id: "user-1", name: "Alex Morgan" });
+
+  assert.equal(createdWorkspace.data.name, "Alex Morgan's workspace");
+  assert.equal(createdWorkspace.data.subscription.create.planId, "free-plan");
+  assert.deepEqual(sampleEvents, [[transaction, "workspace-1", "user-1"]]);
+  assert.deepEqual(activityLogs, [{
+    workspaceId: "workspace-1",
+    actorId: "user-1",
+    action: "workspace.created",
+    entityType: "workspace",
+    entityId: "workspace-1",
   }]);
 });
