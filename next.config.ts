@@ -34,6 +34,10 @@ const nextConfig: NextConfig = {
     // Keep hydration working when the development WebSocket is unavailable.
     reactDebugChannel: false,
     serverActions: { bodySizeLimit: "3mb" },
+    staleTimes: {
+      dynamic: 30,
+      static: 180,
+    },
   },
   async redirects() {
     return [
