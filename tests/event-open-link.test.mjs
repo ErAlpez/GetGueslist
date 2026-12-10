@@ -34,7 +34,12 @@ function loadPendingHelper(getPending, setPending) {
 
 function navigationMocks(pendingHelper) {
   const icon = (props) => React.createElement("svg", props);
+  let prefetch = false;
   return {
+    react: {
+      ...React,
+      useState: () => [prefetch, (value) => { prefetch = value; }],
+    },
     "next/link": {
       __esModule: true,
       default: ({ children, ...props }) => React.createElement("a", { ...props, prefetch: undefined }, children),
@@ -99,4 +104,23 @@ test("opening the title in another tab does not set the row pending", () => {
   eventNameLink({ children: "Workshop 2027", href }).props.onClick(clickEvent({ metaKey: true }));
 
   assert.equal(pending, false);
+});
+
+test("event links prefetch their destination on pointer intent", () => {
+  const pendingHelper = loadPendingHelper(() => false, () => {});
+  const nameLinkMocks = navigationMocks(pendingHelper);
+  const openLinkMocks = navigationMocks(pendingHelper);
+  const eventNameLink = loadTypeScript("src/components/event-name-link.tsx", nameLinkMocks).default;
+  const eventOpenLink = loadTypeScript("src/components/event-open-link.tsx", openLinkMocks).default;
+  const href = "/dashboard/events/workshop-2027";
+
+  const nameLink = eventNameLink({ children: "Workshop 2027", href });
+  const openLink = eventOpenLink({ eventName: "Workshop 2027", href });
+  assert.equal(nameLink.props.prefetch, false);
+  assert.equal(openLink.props.prefetch, false);
+
+  nameLink.props.onPointerEnter();
+  openLink.props.onPointerEnter();
+  assert.equal(eventNameLink({ children: "Workshop 2027", href }).props.prefetch, true);
+  assert.equal(eventOpenLink({ eventName: "Workshop 2027", href }).props.prefetch, true);
 });

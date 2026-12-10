@@ -1044,7 +1044,7 @@ html[data-theme="dark"] .theme-toggle:hover { background: #26382c; }
 .auth-card--framed {
   display: grid;
   grid-template-areas: "form welcome";
-  grid-template-columns: minmax(0, 1.04fr) minmax(0, .96fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   width: min(960px, 100%);
   min-height: 610px;
@@ -1058,7 +1058,7 @@ html[data-theme="dark"] .theme-toggle:hover { background: #26382c; }
 
 .auth-card--framed.is-sign-up {
   grid-template-areas: "welcome form";
-  grid-template-columns: minmax(0, .96fr) minmax(0, 1.04fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .auth-card--framed .auth-form-panel {

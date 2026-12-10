@@ -30,8 +30,8 @@ const plans = [
     code: "STARTER",
     name: "Starter",
     description: "For growing event programs",
-    monthlyPriceCents: 9900,
-    yearlyPriceCents: annualPriceCents(9900),
+    monthlyPriceCents: 99,
+    yearlyPriceCents: annualPriceCents(99),
     activeEventLimit: 3,
     attendeePerEventLimit: 500,
     features: [
@@ -49,8 +49,8 @@ const plans = [
     code: "PROFESSIONAL",
     name: "Max",
     description: "For teams running events at scale",
-    monthlyPriceCents: 49900,
-    yearlyPriceCents: annualPriceCents(49900),
+    monthlyPriceCents: 299,
+    yearlyPriceCents: annualPriceCents(299),
     activeEventLimit: null,
     attendeePerEventLimit: null,
     features: [

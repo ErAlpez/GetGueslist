@@ -120,7 +120,7 @@ async function DashboardOverview({
                 const eventDay = dateParts.find((part) => part.type === "day")?.value ?? "";
 
                 return (
-                  <Link className="dashboard-event" href={`/dashboard/events/${event.id}`} key={event.id}>
+                  <Link className="dashboard-event" href={`/dashboard/events/${event.id}`} key={event.id} prefetch>
                     <span className="event-calendar"><small>{eventMonth.toUpperCase()}</small><strong>{eventDay}</strong></span>
                     <span className="dashboard-event-copy"><strong>{event.name}</strong><small>{eventDateFormatter.format(event.startsAt)} · {event.venue || event.format.toLowerCase()}</small></span>
                     <span className={`status-pill status-${event.status.toLowerCase().replaceAll("_", "-")}`}>{event.status.toLowerCase().replaceAll("_", " ")}</span>
