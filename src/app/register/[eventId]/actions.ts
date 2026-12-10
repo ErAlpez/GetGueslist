@@ -244,7 +244,7 @@ export async function registerForEventAction(
         metadata: { eventId: event.id, category: input.category, registrationSource: "online" },
       },
     });
-    return { ticketToken, event, displayId: registration.ticket.displayId };
+    return { ticketToken, event, displayId: registration.ticket.displayId, planCode: subscription.plan.code };
     }, {
       isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
       maxWait: 10_000,
@@ -283,10 +283,11 @@ export async function registerForEventAction(
       ticketId: result.displayId,
       ticketUrl: ticketUrl.toString(),
       locale,
+      showPlatformBranding: result.planCode === "FREE",
     });
   } catch (error) {
     console.error("Ticket email delivery failed:", error instanceof Error ? error.message : "Unknown error");
     emailFailed = true;
   }
-  redirect(`${ticketPath}${emailFailed ? "?email=failed" : ""}`);
+  redirect(`${ticketPath}?registered=1${emailFailed ? "&email=failed" : ""}`);
 }

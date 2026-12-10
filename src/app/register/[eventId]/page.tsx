@@ -32,6 +32,11 @@ export default async function PublicRegistrationPage({ params }: PublicRegistrat
     include: {
       settings: true,
       modules: { where: { key: { in: ["rsvp", "meals", "sessions"] } } },
+      workspace: {
+        select: {
+          subscription: { select: { plan: { select: { code: true } } } },
+        },
+      },
       registrationForm: {
         include: { questions: { orderBy: { position: "asc" } } },
       },
@@ -59,6 +64,7 @@ export default async function PublicRegistrationPage({ params }: PublicRegistrat
   }) ?? [];
   const direction = locale === "ar" ? "rtl" : "ltr";
   const eventLogo = readEventLogo(event.settings?.customBranding);
+  const showPlatformBranding = event.workspace.subscription?.plan.code === "FREE";
   const eventDates = formatEventDateRange(event.startsAt, event.endsAt, event.timezone, locale);
   const rsvpModule = (event.modules ?? []).find((module) => module.key === "rsvp");
   const mealModule = (event.modules ?? []).find((module) => module.key === "meals");
@@ -148,7 +154,7 @@ export default async function PublicRegistrationPage({ params }: PublicRegistrat
             </p>
           )}
         </section>
-        <p className="public-registration-footer">Powered by <strong>VenuGuestPass</strong></p>
+        {showPlatformBranding && <p className="public-registration-footer">Powered by <strong>VenuGuestPass</strong>.</p>}
       </div>
     </main>
   ), locale);

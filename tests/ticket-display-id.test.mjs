@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 
@@ -27,7 +28,14 @@ const registration = {
   category: "GENERAL",
   registeredAt: new Date("2026-01-01T00:00:00Z"),
   attendee: { firstName: "Test", lastName: "Guest", email: "guest@example.test" },
-  event: { name: "Test event", startsAt: new Date("2026-12-01T00:00:00Z"), endsAt: new Date("2026-12-02T00:00:00Z"), timezone: "UTC", venue: null },
+  event: {
+    name: "Test event",
+    startsAt: new Date("2026-12-01T00:00:00Z"),
+    endsAt: new Date("2026-12-02T00:00:00Z"),
+    timezone: "UTC",
+    venue: null,
+    workspace: { subscription: { plan: { code: "FREE" } } },
+  },
   ticket: { ...ticket, attendanceLogs: [] },
 };
 
@@ -70,6 +78,7 @@ test("existing public ticket links display the short ID without changing their l
   };
   const page = loadTypeScript("src/app/t/[token]/page.tsx", {
     "./public-ticket.css": {},
+    "next/link": { __esModule: true, default: ({ children, ...props }) => React.createElement("a", props, children) },
     "next/navigation": { notFound: () => { throw new Error("not found"); } },
     "@/components/ticket-qr": { TicketQr: () => null },
     "@/lib/prisma": { getPrisma: () => ({ ticket: { findFirst: async (args) => { lookup = args; return { ...ticket, registration: { ...registration, event } }; } } }) },
@@ -86,12 +95,29 @@ test("existing public ticket links display the short ID without changing their l
   assert.deepEqual(lookup.where, { id: ticket.id, tokenHash: "legacy-token-hash" });
   assert.ok(html.includes(`<strong>${ticket.displayId}</strong>`));
   assert.ok(!html.includes(ticket.id));
+  assert.match(html, /Powered by <strong>VenuGuestPass<\/strong>\./);
+  assert.doesNotMatch(html, /Planning an event\?/);
   assert.match(html.replace(/<[^>]*>/g, ""), /Weds, Dec 23, 2026 - Fri, Dec 25, 2026/);
+  const confirmation = renderToStaticMarkup(await page.default({
+    params: Promise.resolve({ token: "legacy-token" }),
+    searchParams: Promise.resolve({ registered: "1" }),
+  }));
+  assert.match(confirmation, /href="\/\?auth=sign-up"/);
+  assert.match(confirmation, /Planning an event\? Manage your guestlist for free with VenuGuestPass\./);
   event = { ...event, startsAt: new Date("2026-12-30T16:00:00Z"), endsAt: new Date("2026-12-31T16:00:00Z") };
   const spanningYears = renderToStaticMarkup(await page.default({ params: Promise.resolve({ token: "legacy-token" }), searchParams: Promise.resolve({ email: "failed" }) }));
   assert.match(spanningYears.replace(/<[^>]*>/g, ""), /Thu, Dec 31, 2026 - Fri, Jan 1, 2027/);
   assert.match(spanningYears, /role="alert"/);
   assert.match(spanningYears, /Registration succeeded, but we could not email your ticket/);
+  event = {
+    ...event,
+    workspace: { subscription: { plan: { code: "STARTER" } } },
+  };
+  const paidTicket = renderToStaticMarkup(await page.default({
+    params: Promise.resolve({ token: "legacy-token" }),
+    searchParams: Promise.resolve({}),
+  }));
+  assert.doesNotMatch(paidTicket, /Powered by <strong>VenuGuestPass<\/strong>/);
 });
 
 test("dashboard ticket card labels the display ID with a colon", async () => {

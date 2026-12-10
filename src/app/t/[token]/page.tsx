@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CalendarDays, MapPin, Ticket } from "lucide-react";
 import { TicketQr } from "@/components/ticket-qr";
@@ -12,7 +13,7 @@ import "./public-ticket.css";
 
 type PublicTicketPageProps = {
   params: Promise<{ token: string }>;
-  searchParams: Promise<{ email?: string }>;
+  searchParams: Promise<{ email?: string | string[]; registered?: string | string[] }>;
 };
 
 export const dynamic = "force-dynamic";
@@ -28,7 +29,7 @@ export async function generateMetadata() {
 export default async function PublicTicketPage({ params, searchParams }: PublicTicketPageProps) {
   const { locale } = await getPreferences();
   const { token } = await params;
-  const { email } = await searchParams;
+  const { email, registered } = await searchParams;
   if (!verifyTicketToken(token)) notFound();
 
   const ticketId = getTicketIdFromToken(token);
@@ -48,6 +49,11 @@ export default async function PublicTicketPage({ params, searchParams }: PublicT
               venue: true,
               address: true,
               modules: { where: { key: "nfc_check_in" }, select: { enabled: true } },
+              workspace: {
+                select: {
+                  subscription: { select: { plan: { select: { code: true } } } },
+                },
+              },
             },
           },
         },
@@ -63,6 +69,7 @@ export default async function PublicTicketPage({ params, searchParams }: PublicT
 
   const statusLabel = ticket.status === "USED" ? "Already checked in" : ticket.status.toLowerCase();
   const event = ticket.registration.event;
+  const showPlatformBranding = event.workspace.subscription?.plan.code === "FREE";
   const nfcEnabled = (event.modules ?? []).some((module) => module.enabled);
   const certificateAvailable = ticket.status === "USED" && ticket.attendanceLogs.length > 0;
   const ticketUrl = `${process.env.NEXT_PUBLIC_APP_URL ?? process.env.BETTER_AUTH_URL ?? "http://localhost:3000"}/t/${token}`;
@@ -98,6 +105,12 @@ export default async function PublicTicketPage({ params, searchParams }: PublicT
           />
         )}
         <p className="public-ticket-help">Need help with your ticket? Contact the event organizer.</p>
+        {showPlatformBranding && <p className="public-ticket-platform-branding">Powered by <strong>VenuGuestPass</strong>.</p>}
+        {registered === "1" && (
+          <p className="public-ticket-organizer-cta">
+            <Link href="/?auth=sign-up">Planning an event? Manage your guestlist for free with VenuGuestPass.</Link>
+          </p>
+        )}
       </div>
     </main>
   ), locale);

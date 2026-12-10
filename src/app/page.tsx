@@ -1,12 +1,9 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { BrandMark } from "@/components/brand-mark";
 import {
-  ArrowDownRight,
   ArrowRight,
   ArrowUpRight,
-  BadgeCheck,
   BarChart3,
   Bell,
   CalendarDays,
@@ -25,10 +22,11 @@ import {
   Sparkles,
   Ticket,
   UsersRound,
-  Zap,
 } from "lucide-react";
 import { LandingFrameHeader } from "@/components/landing-frame-header";
 import { LandingSections } from "@/components/landing-sections";
+import { LandingCheckInDemo } from "@/components/landing-checkin-demo";
+import { LandingReportsPreview } from "@/components/landing-reports-preview";
 import { LandingAuthModal, LandingAuthTrigger } from "@/components/landing-auth-modal";
 import {
   LandingPricingSection,
@@ -214,7 +212,7 @@ export default async function Home({
           <p>Manage registrations, invitations, guestlists, tickets, and attendance in one powerful platform built for every kind of event.</p>
           <div className="hero-actions">
             <LandingAuthTrigger className="button button-dark button-large" mode="sign-up">Get started free <ArrowRight size={16} /></LandingAuthTrigger>
-            <a className="button button-light button-large" href="#features">Explore features <ArrowDownRight size={16} /></a>
+            <a className="button button-light button-large" href="#check-in">Try the demo <ArrowRight size={16} /></a>
           </div>
           <div className="hero-note"><ShieldCheck size={15} /> Free to get started <span /> No card required</div>
         </div>
@@ -324,21 +322,27 @@ export default async function Home({
           <p className="phase-note"><Nfc size={13} /> Write NFC tickets on Android and scan them at the door; Mac requires a compatible external reader.</p>
         </div>
         <div className="checkin-visual">
-          <div className="phone-card">
-            <div className="phone-top"><span className="phone-dot" /><span>VENUGUESTPASS CHECK-IN</span><span className="phone-more">···</span></div>
-            <div className="scan-stage"><div className="scan-corner corner-tl" /><div className="scan-corner corner-tr" /><div className="scan-corner corner-bl" /><div className="scan-corner corner-br" /><QrCode size={106} strokeWidth={1.1} /><span className="scan-laser" /></div>
-            <div className="checkin-toast"><span className="toast-check"><Check size={16} /></span><span><strong>You’re all set, Jamie!</strong><small>Checked in at 10:42 AM</small></span><BadgeCheck size={19} className="toast-badge" /></div>
-            <div className="phone-footer"><span><span className="live-dot" /> SCANNER READY</span><span>Gather & Grow</span></div>
-          </div>
-          <div className="float-note"><span className="float-note-icon"><Zap size={14} /></span><span><strong>One quick scan</strong><small>and they’re on the list.</small></span></div>
+          <LandingCheckInDemo copy={{
+            ariaLabel: translate(locale, "Interactive check-in demo"),
+            kicker: translate(locale, "INTERACTIVE DEMO"),
+            title: translate(locale, "Try a sample check-in"),
+            description: translate(locale, "Tap to simulate a QR scan. Nothing is saved and no real event data changes."),
+            generalAdmission: translate(locale, "General admission"),
+            ready: translate(locale, "Ready to scan"),
+            checkedIn: translate(locale, "Checked in"),
+            alreadyCheckedIn: translate(locale, "Already checked in"),
+            scanTicket: translate(locale, "Scan sample ticket"),
+            scanAgain: translate(locale, "Scan again"),
+            startOver: translate(locale, "Start over"),
+            footnote: translate(locale, "No signup, card, or camera needed."),
+          }} />
         </div>
       </section>
 
       <section className="analytics-band" id="reports">
         <div className="analytics-copy"><div className="section-kicker">SEE THE SHAPE OF YOUR EVENT</div><h2>Make the next one<br /><span>even more you.</span></h2><p>Understand registrations and attendance with straightforward reporting, not another complicated spreadsheet.</p></div>
         <figure className="analytics-card landing-report-preview" role="img" aria-label="Reports and analytics dashboard">
-          <Image className="landing-report-preview-light" src="/landing/reports-light.png" alt="" height={768} sizes="(max-width: 760px) 100vw, 50vw" width={1377} />
-          <Image className="landing-report-preview-dark" src="/landing/reports-dark.png" alt="" height={768} sizes="(max-width: 760px) 100vw, 50vw" width={1377} />
+          <LandingReportsPreview />
         </figure>
       </section>
 

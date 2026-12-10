@@ -10,6 +10,36 @@
   font-size: 14px !important;
 }
 
+.public-ticket-platform-branding,
+.public-ticket-organizer-cta {
+  margin: 14px 0 0;
+  color: #78867c;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.public-ticket-platform-branding strong {
+  color: #40564a;
+  font-weight: 650;
+}
+
+.public-ticket-organizer-cta a {
+  color: #347c59;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+html[data-theme="dark"] .public-ticket-platform-branding,
+html[data-theme="dark"] .public-ticket-organizer-cta {
+  color: #a2b0a5;
+}
+
+html[data-theme="dark"] .public-ticket-platform-branding strong,
+html[data-theme="dark"] .public-ticket-organizer-cta a {
+  color: #a4d2b1;
+}
+
 .public-ticket-email-error {
   margin: 0 0 16px;
   padding: 12px 14px;

@@ -35,6 +35,7 @@ const event = {
   timezone: "Asia/Manila",
   venue: "Main hall",
   address: "123 Event Street",
+  workspace: { subscription: { plan: { code: "FREE" } } },
   settings: null,
   modules: [],
   registrationForm: null,
@@ -111,4 +112,14 @@ test("omits an unset deadline and localizes labels", async () => {
   assert.ok(!html.includes("Fecha límite de inscripción"));
   const withDeadline = await renderEvent({}, "es");
   assert.ok(withDeadline.includes("<strong>Fecha límite de inscripción:</strong>"));
+});
+
+test("shows platform branding only on the Free plan", async () => {
+  const freePlan = await renderEvent();
+  assert.match(freePlan, /Powered by <strong>VenuGuestPass<\/strong>\./);
+
+  const paidPlan = await renderEvent({
+    workspace: { subscription: { plan: { code: "STARTER" } } },
+  });
+  assert.doesNotMatch(paidPlan, /Powered by <strong>VenuGuestPass<\/strong>/);
 });

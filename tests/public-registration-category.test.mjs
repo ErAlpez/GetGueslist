@@ -70,6 +70,7 @@ function registrationHarness({
   existingAttendee = false,
   emailFails = false,
   transactionError = null,
+  planCode = "STARTER",
 } = {}) {
   const created = {};
   const sentEmails = [];
@@ -77,7 +78,7 @@ function registrationHarness({
   let transactionOptions;
   const transaction = {
     event: { findFirst: async () => ({ id: "event-1", name: "Test event", timezone: "UTC", startsAt: new Date("2098-12-30"), workspaceId: "workspace-1", capacity: null, endsAt: new Date("2099-01-01"), registrationDeadline: null, status: "PUBLISHED", visibility: "PUBLIC", settings: null, registrationForm: null }) },
-    subscription: { findUnique: async () => ({ plan: { attendeePerEventLimit: null } }) },
+    subscription: { findUnique: async () => ({ plan: { code: planCode, attendeePerEventLimit: null } }) },
     eventRegistration: {
       count: async () => 0,
       findUnique: async () => null,
@@ -166,7 +167,7 @@ function input(category) {
 
 test("selected category is saved with the registration and activity", async () => {
   const { action, created } = registrationHarness();
-  await assert.rejects(action({}, input("SPEAKER")), /redirect:\/t\/ticket-token/);
+  await assert.rejects(action({}, input("SPEAKER")), /redirect:\/t\/ticket-token\?registered=1$/);
   assert.equal(created.registration.category, "SPEAKER");
   assert.equal(created.activity.metadata.category, "SPEAKER");
   assert.equal(created.registration.registrationSource, "online");
@@ -174,11 +175,18 @@ test("selected category is saved with the registration and activity", async () =
 
 test("public registration emails the committed ticket to the submitted address", async () => {
   const h = registrationHarness();
-  await assert.rejects(h.action({}, input("GENERAL")), /redirect:\/t\/ticket-token$/);
+  await assert.rejects(h.action({}, input("GENERAL")), /redirect:\/t\/ticket-token\?registered=1$/);
   assert.equal(h.sentEmails.length, 1);
   assert.equal(h.sentEmails[0].to, "alex@example.test");
   assert.equal(h.sentEmails[0].ticketUrl, "https://guestlist.example.test/t/ticket-token");
   assert.equal(h.sentEmails[0].ticketId, "12345678");
+  assert.equal(h.sentEmails[0].showPlatformBranding, false);
+});
+
+test("public registration adds free-tier branding and a confirmation marker", async () => {
+  const h = registrationHarness({ planCode: "FREE" });
+  await assert.rejects(h.action({}, input("GENERAL")), /redirect:\/t\/ticket-token\?registered=1$/);
+  assert.equal(h.sentEmails[0].showPlatformBranding, true);
 });
 
 test("public registration uses a longer transaction budget and reports an expired transaction inline", async () => {
@@ -208,7 +216,7 @@ test("public registration uses a longer transaction budget and reports an expire
 
 test("failed email delivery retains the registration and redirects to a warning", async () => {
   const h = registrationHarness({ emailFails: true });
-  await assert.rejects(h.action({}, input("GENERAL")), /redirect:\/t\/ticket-token\?email=failed$/);
+  await assert.rejects(h.action({}, input("GENERAL")), /redirect:\/t\/ticket-token\?registered=1&email=failed$/);
   assert.ok(h.created.registration);
   assert.equal(h.sentEmails.length, 1);
 });
@@ -218,7 +226,7 @@ test("does not email a ticket with an inaccessible local application URL", async
   try {
     process.env.NEXT_PUBLIC_APP_URL = "http://localhost:3000";
     const h = registrationHarness();
-    await assert.rejects(h.action({}, input("GENERAL")), /redirect:\/t\/ticket-token\?email=failed$/);
+    await assert.rejects(h.action({}, input("GENERAL")), /redirect:\/t\/ticket-token\?registered=1&email=failed$/);
     assert.ok(h.created.registration);
     assert.equal(h.sentEmails.length, 0);
   } finally {

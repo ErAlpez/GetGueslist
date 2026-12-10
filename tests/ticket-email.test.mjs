@@ -65,6 +65,8 @@ test("sends an inline QR ticket and fallback link with escaped event details", a
     assert.match(body.html, /Event &amp; friends/);
     assert.match(body.html, /Weds, Dec 23, 2026 - Fri, Dec 25, 2026, 5:00 PM/);
     assert.match(body.text, /Weds, Dec 23, 2026 - Fri, Dec 25, 2026, 5:00 PM/);
+    assert.doesNotMatch(body.html, /Powered by VenuGuestPass\./);
+    assert.doesNotMatch(body.text, /Powered by VenuGuestPass\./);
     assert.ok(body.html.includes(ticket.ticketUrl));
     assert.ok(body.text.includes(ticket.ticketUrl));
     assert.equal(body.attachments[0].content_id, "ticket-qr");
@@ -130,8 +132,49 @@ test("sends the scheduled reminder with a QR attachment and private ticket link"
     assert.match(body.html, /Event &amp; friends/);
     assert.match(body.html, /src="cid:ticket-qr"/);
     assert.ok(body.text.includes(ticket.ticketUrl));
+    assert.doesNotMatch(body.html, /Powered by VenuGuestPass\./);
+    assert.doesNotMatch(body.text, /Powered by VenuGuestPass\./);
     assert.equal(body.attachments[0].content_id, "ticket-qr");
     assert.equal(Buffer.from(body.attachments[0].content, "base64").toString(), "qr-image");
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (oldKey === undefined) delete process.env.RESEND_API_KEY; else process.env.RESEND_API_KEY = oldKey;
+    if (oldFrom === undefined) delete process.env.EMAIL_FROM; else process.env.EMAIL_FROM = oldFrom;
+  }
+});
+
+test("includes Free-plan branding in ticket and reminder emails", async () => {
+  const originalFetch = globalThis.fetch;
+  const oldKey = process.env.RESEND_API_KEY;
+  const oldFrom = process.env.EMAIL_FROM;
+  let request;
+  try {
+    process.env.RESEND_API_KEY = "test-key";
+    process.env.EMAIL_FROM = "VenuGuestPass <test@example.test>";
+    globalThis.fetch = async (url, options) => { request = { url, ...options }; return { ok: true }; };
+    const { sendTicketEmail, sendAutomatedReminderEmail } = emailModule({
+      toBuffer: async () => Buffer.from("qr-image"),
+    });
+
+    await sendTicketEmail({ ...ticket, showPlatformBranding: true });
+    let body = JSON.parse(request.body);
+    assert.match(body.html, /Powered by <strong>VenuGuestPass<\/strong>\./);
+    assert.match(body.text, /Powered by VenuGuestPass\./);
+
+    await sendAutomatedReminderEmail({
+      to: ticket.to,
+      guestName: ticket.guestName,
+      eventName: ticket.eventName,
+      startsAt: ticket.startsAt,
+      endsAt: ticket.endsAt,
+      timeZone: ticket.timeZone,
+      ticketId: ticket.ticketId,
+      ticketUrl: ticket.ticketUrl,
+      showPlatformBranding: true,
+    });
+    body = JSON.parse(request.body);
+    assert.match(body.html, /Powered by <strong>VenuGuestPass<\/strong>\./);
+    assert.match(body.text, /Powered by VenuGuestPass\./);
   } finally {
     globalThis.fetch = originalFetch;
     if (oldKey === undefined) delete process.env.RESEND_API_KEY; else process.env.RESEND_API_KEY = oldKey;

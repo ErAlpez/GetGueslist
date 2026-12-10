@@ -314,6 +314,7 @@ async function processDelivery(id: string, now: Date): Promise<"sent" | "failed"
         timeZone: event.timezone,
         ticketId: ticket.displayId,
         ticketUrl: getPublicUrl(`/t/${encodeURIComponent(token)}`),
+        showPlatformBranding: subscription?.plan.code === "FREE",
       });
     } else if (delivery.kind === AutomatedEmailKind.POST_EVENT_FOLLOWUP) {
       await sendAutomatedFollowupEmail({
