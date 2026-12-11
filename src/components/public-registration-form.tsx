@@ -124,11 +124,12 @@ export function PublicRegistrationForm({
           </label>
         );
       })}
-      {state.error && <p className="public-registration-error" role="alert">{t(state.error)}</p>}
+      {!pending && state.error && <p className="public-registration-error" role="alert">{t(state.error)}</p>}
       <button className="button button-dark app-primary-button public-registration-submit" disabled={pending} type="submit">
         {pending && <LoaderCircle aria-hidden="true" className="feedback-spinner" size={15} />}
         {pending ? t("Registering...") : t("Register and get ticket")}
       </button>
+      {pending && <p className="public-registration-progress" role="status">{t("Submitting your registration and preparing your ticket. Please keep this page open.")}</p>}
       <p className="public-registration-privacy">{t("By registering, you agree to be contacted about this event.")}</p>
     </form>
   );

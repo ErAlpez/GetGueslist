@@ -245,7 +245,7 @@ export function CheckInScanner({
       }
     } catch {
       if (activeCheckpointId) {
-        const message = "Checkpoint claims require an online connection. No claim was recorded.";
+        const message = "Couldn’t confirm this checkpoint claim. It may have been recorded; reconnect and verify before retrying.";
         updateToast(toastId, message, "error");
         setResult({ result: "invalid_request", message });
       } else {
@@ -512,7 +512,7 @@ export function CheckInScanner({
             </div>
           )}
           <div className="scanner-frame"><div id="venuguestpass-qr-reader" /></div>
-          {checking && <div aria-live="polite" className="scanner-progress"><LoaderCircle className="spin" size={14} /> {retrying ? "Couldn’t confirm. Retrying…" : "Validating ticket…"}</div>}
+          {checking && <div className="scan-result scan-result-warning" role="status"><LoaderCircle aria-hidden="true" className="spin" size={18} /> {retrying ? "Couldn’t confirm. Retrying…" : "Ticket scanned. Validating; check-in is not yet confirmed."}</div>}
           {(result?.result === "checked_in" || result?.result === "claimed") && (
             <div aria-live="polite" className="scan-result scan-result-success">
               <span aria-hidden="true" className="scan-result-symbol"><Check size={19} /></span>

@@ -146,6 +146,7 @@ function MobileCheckinScanner({
     processingRef.current = true;
     scannerRef.current?.pause(true);
     setError("");
+    setResult(null);
     setChecking(true);
     setRetrying(false);
     const toastId = showToast(activeCheckpointId ? "Claiming checkpoint..." : "Checking in...");
@@ -212,7 +213,7 @@ function MobileCheckinScanner({
       finishScan(responseMessage(payload), succeeded, true);
     } catch {
       if (activeCheckpointId) {
-        const message = "Checkpoint claims require an online connection. No claim was recorded.";
+        const message = "Couldn’t confirm this checkpoint claim. It may have been recorded; reconnect and verify before retrying.";
         updateToast(toastId, message, "error");
         finishScan(message, false, true);
       } else {
@@ -418,7 +419,7 @@ function MobileCheckinScanner({
           {result.message}
         </p>
       )}
-      {checking && <p aria-live="polite" className="mobile-checkin-progress"><LoaderCircle aria-hidden="true" className="spin" size={16} /> {retrying ? "Couldn’t confirm. Retrying…" : "Checking ticket…"}</p>}
+      {checking && <p className="mobile-checkin-progress" role="status"><LoaderCircle aria-hidden="true" className="spin" size={16} /> {retrying ? "Couldn’t confirm. Retrying…" : "Ticket scanned. Validating; check-in is not yet confirmed."}</p>}
       {blocked ? (
         <p className="mobile-checkin-message mobile-checkin-error">Ask the event admin to pair this phone again.</p>
       ) : (

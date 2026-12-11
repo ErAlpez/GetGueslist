@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { ArrowLeft, ArrowRight, Filter, Plus, Search, UsersRound } from "lucide-react";
 import { attendeeCategories } from "@/lib/attendee-categories";
 import { getPrisma } from "@/lib/prisma";
@@ -116,22 +117,6 @@ export default async function AttendeesPage({ searchParams }: AttendeesPageProps
     skip: (pageNumber - 1) * pageSize,
     take: pageSize,
   });
-  let totalCount = 0;
-  let requestedRegistrations: Awaited<ReturnType<typeof findRegistrations>> = [];
-  if (!dateRangeError) {
-    [totalCount, requestedRegistrations] = await Promise.all([
-      prisma.eventRegistration.count({ where: registrationWhere }),
-      findRegistrations(page),
-    ]);
-  }
-  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
-  const currentPage = Math.min(page, totalPages);
-  const registrations = dateRangeError
-    ? []
-    : currentPage === page
-      ? requestedRegistrations
-      : await findRegistrations(currentPage);
-
   function attendeesHref(nextPage?: number, includeEvent = true) {
     const search = new URLSearchParams();
     if (query) search.set("q", query);
@@ -162,8 +147,25 @@ export default async function AttendeesPage({ searchParams }: AttendeesPageProps
     }
   }
 
-  return localizeNode((
-    <div className="venuguestpass-page">
+  async function renderAttendeeResults() {
+    let totalCount = 0;
+    let requestedRegistrations: Awaited<ReturnType<typeof findRegistrations>> = [];
+    if (!dateRangeError) {
+      [totalCount, requestedRegistrations] = await Promise.all([
+        prisma.eventRegistration.count({ where: registrationWhere }),
+        findRegistrations(page),
+      ]);
+    }
+    const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+    const currentPage = Math.min(page, totalPages);
+    const registrations = dateRangeError
+      ? []
+      : currentPage === page
+        ? requestedRegistrations
+        : await findRegistrations(currentPage);
+
+    return localizeNode((
+      <>
       <VenuGuestPassOfflineCache snapshot={{
         userId: context.user.id,
         workspaceId: context.workspace.id,
@@ -183,36 +185,6 @@ export default async function AttendeesPage({ searchParams }: AttendeesPageProps
           checkedInAt: registration.ticket?.attendanceLogs[0]?.createdAt.toISOString() ?? null,
         })),
       }} />
-      <div className="page-heading-row">
-        <div><div className="page-kicker">ATTENDEE MANAGEMENT</div><h1>Attendees</h1><p>Search attendees and registrations across your workspace.</p></div>
-        <div className="venuguestpass-actions">
-          {canManageAttendees && (
-            <GuestCsvImport
-              events={events.map(({ id, name }) => ({ id, name }))}
-              initialEventId={selectedEvent?.id ?? (events.length === 1 ? events[0].id : "")}
-            />
-          )}
-          {canManageAttendees && <Link className="button button-dark app-primary-button" href={addHref}><Plus size={14} /> Add guest</Link>}
-        </div>
-      </div>
-      <section className="app-panel venuguestpass-panel">
-        <form action="/dashboard/attendees" className="venuguestpass-toolbar">
-          <label className="dashboard-search-field guest-search"><Search aria-hidden="true" size={14} /><input aria-label="Search name or email" defaultValue={query} name="q" placeholder="Search name or email" /><button aria-label="Search attendees" type="submit"><ArrowRight aria-hidden="true" size={13} /></button></label>
-          {canFilterAttendees ? (
-            <>
-              <select aria-label="Filter by event" defaultValue={requestedEventId} name="event">
-                <option value="">All events</option>
-                {events.map((event) => <option key={event.id} value={event.id}>{event.name}</option>)}
-              </select>
-              <select aria-label="Filter by category" defaultValue={category ?? ""} name="category"><option value="">All categories</option>{attendeeCategories.map((item) => <option key={item} value={item}>{item.replaceAll("_", " ")}</option>)}</select>
-              <VenuGuestPassDateRange initialFrom={fromValue} initialTo={toValue} key={`${fromValue}:${toValue}`} />
-              <button className="venuguestpass-filter-submit" type="submit"><Filter size={14} /> Apply filters</button>
-            </>
-          ) : <span className="plan-gated-label">Attendee filters require Starter</span>}
-          {exportControl}
-        </form>
-        {dateRangeError && <p className="venuguestpass-filter-error" role="alert">{dateRangeError}</p>}
-        {selectedEvent && <div className="selected-event-banner"><span>Showing guests for <strong>{selectedEvent.name}</strong></span><Link href={attendeesHref(undefined, false)}>Clear event filter</Link></div>}
         {registrations.length ? (
           <>
             <div className="guest-table-scroll">
@@ -259,6 +231,45 @@ export default async function AttendeesPage({ searchParams }: AttendeesPageProps
               : canManageEvents && <Link className="text-link" href="/dashboard/events/new">Create an event <ArrowRight size={14} /></Link>}
           </div>
         )}
+      </>
+    ), locale);
+  }
+
+  return localizeNode((
+    <div className="venuguestpass-page">
+      <div className="page-heading-row">
+        <div><div className="page-kicker">ATTENDEE MANAGEMENT</div><h1>Attendees</h1><p>Search attendees and registrations across your workspace.</p></div>
+        <div className="venuguestpass-actions">
+          {canManageAttendees && (
+            <GuestCsvImport
+              events={events.map(({ id, name }) => ({ id, name }))}
+              initialEventId={selectedEvent?.id ?? (events.length === 1 ? events[0].id : "")}
+            />
+          )}
+          {canManageAttendees && <Link className="button button-dark app-primary-button" href={addHref}><Plus size={14} /> Add guest</Link>}
+        </div>
+      </div>
+      <section className="app-panel venuguestpass-panel">
+        <form action="/dashboard/attendees" className="venuguestpass-toolbar">
+          <label className="dashboard-search-field guest-search"><Search aria-hidden="true" size={14} /><input aria-label="Search name or email" defaultValue={query} name="q" placeholder="Search name or email" /><button aria-label="Search attendees" type="submit"><ArrowRight aria-hidden="true" size={13} /></button></label>
+          {canFilterAttendees ? (
+            <>
+              <select aria-label="Filter by event" defaultValue={requestedEventId} name="event">
+                <option value="">All events</option>
+                {events.map((event) => <option key={event.id} value={event.id}>{event.name}</option>)}
+              </select>
+              <select aria-label="Filter by category" defaultValue={category ?? ""} name="category"><option value="">All categories</option>{attendeeCategories.map((item) => <option key={item} value={item}>{item.replaceAll("_", " ")}</option>)}</select>
+              <VenuGuestPassDateRange initialFrom={fromValue} initialTo={toValue} key={`${fromValue}:${toValue}`} />
+              <button className="venuguestpass-filter-submit" type="submit"><Filter size={14} /> Apply filters</button>
+            </>
+          ) : <span className="plan-gated-label">Attendee filters require Starter</span>}
+          {exportControl}
+        </form>
+        {dateRangeError && <p className="venuguestpass-filter-error" role="alert">{dateRangeError}</p>}
+        {selectedEvent && <div className="selected-event-banner"><span>Showing guests for <strong>{selectedEvent.name}</strong></span><Link href={attendeesHref(undefined, false)}>Clear event filter</Link></div>}
+        <Suspense key={JSON.stringify(params)} fallback={<div aria-busy="true" className="attendee-results-loading" role="status"><span>Loading attendees...</span>{Array.from({ length: 5 }, (_, index) => <span aria-hidden="true" className="dashboard-loading-block attendee-loading-row" key={index} />)}</div>}>
+          {renderAttendeeResults()}
+        </Suspense>
       </section>
     </div>
   ), locale);

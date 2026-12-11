@@ -65,6 +65,20 @@ test("existing custom questions remain on the public registration form", () => {
   assert.match(html, /<input(?=[^>]*name="question_question-1")(?=[^>]*required="")[^>]*>/);
 });
 
+test("registration shows pending progress without claiming success", () => {
+  const form = load("src/components/public-registration-form.tsx", {
+    react: { ...React, useActionState: () => [{ error: "Previous attempt failed." }, () => {}, true] },
+    "@/app/register/[eventId]/actions": {},
+    "@/components/preferences-provider": { usePreferences: () => ({ t: (text) => text }) },
+    "@/lib/attendee-categories": categories,
+  });
+  const html = renderToStaticMarkup(React.createElement(form.PublicRegistrationForm, { eventId: "event-1" }));
+  assert.match(html, /disabled="" type="submit"/);
+  assert.match(html, /role="status">Submitting your registration and preparing your ticket/);
+  assert.doesNotMatch(html, /Previous attempt failed/);
+  assert.doesNotMatch(html, /registration (?:is )?(?:complete|confirmed)/i);
+});
+
 function registrationHarness({
   manual = false,
   existingAttendee = false,

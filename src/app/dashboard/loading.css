@@ -432,6 +432,23 @@
   transition: opacity .16s ease;
 }
 
+.attendee-results-loading {
+  display: grid;
+  gap: 10px;
+  padding: 18px 0;
+  color: var(--dashboard-muted, #728078);
+  font-size: 12px;
+}
+
+.attendee-loading-row {
+  height: 42px;
+}
+
+.event-tab-pending {
+  margin-inline-start: 6px;
+  font-size: 10px;
+}
+
 .dashboard-route-progress.is-pending {
   opacity: 1;
 }

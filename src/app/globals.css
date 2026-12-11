@@ -3181,6 +3181,14 @@ html[data-theme="dark"] .app-shell .topbar-search {
   opacity: .7;
 }
 
+.public-registration-progress {
+  margin: 0;
+  color: #728078;
+  font-size: 12px !important;
+  line-height: 1.5;
+  text-align: center;
+}
+
 .public-registration-privacy {
   margin: -6px 0 0;
   color: #9aa49c;
