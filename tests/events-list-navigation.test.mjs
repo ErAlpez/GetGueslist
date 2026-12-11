@@ -39,7 +39,7 @@ test("My Events links directly to the canonical event slug", async () => {
     _count: { registrations: 0 },
   };
   let eventQuery;
-  const page = loadTypeScript("src/app/dashboard/events/page.tsx", {
+  const page = loadTypeScript("src/app/dashboard/events/(list)/page.tsx", {
     "next/link": {
       __esModule: true,
       default: ({ children, ...props }) => React.createElement("a", props, children),
@@ -86,6 +86,60 @@ test("My Events links directly to the canonical event slug", async () => {
   assert.equal(eventQuery.select.slug, true);
   assert.ok(hrefs.includes(`/dashboard/events/${event.slug}`));
   assert.ok(!hrefs.includes(`/dashboard/events/${event.id}`));
+});
+
+test("dashboard routes show recognizable destination loading screens", () => {
+  const heading = loadTypeScript("src/components/dashboard-loading-heading.tsx", {
+    "@/components/preferences-provider": { usePreferences: () => ({ t: (text) => text }) },
+  });
+  const headingMock = { "@/components/dashboard-loading-heading": heading };
+  const skeleton = loadTypeScript("src/components/dashboard-route-skeleton.tsx", headingMock);
+  const overview = loadTypeScript("src/components/dashboard-loading-content.tsx", headingMock);
+  let pathname = "/dashboard";
+  const loadingContent = loadTypeScript("src/components/dashboard-route-loading-content.tsx", {
+    "next/navigation": { usePathname: () => pathname },
+    "@/components/dashboard-route-skeleton": skeleton,
+    "@/components/dashboard-loading-content": overview,
+  });
+  const routes = [
+    ["events/(list)", "My events"],
+    ["events/[eventId]/(detail)", "Event details"],
+    ["attendees", "Attendees"],
+    ["tickets", "Tickets"],
+    ["check-in", "Check-in"],
+    ["reports", "Reports &amp; analytics"],
+    ["billing", "Subscription &amp; billing"],
+    ["settings", "Settings"],
+    ["files", "Workspace files"],
+    ["events/new", "Create an event"],
+    ["events/[eventId]/edit", "Edit event"],
+    ["events/[eventId]/guestlist/add", "Add a guest"],
+    ["admin/plans", "Plan management"],
+  ];
+
+  for (const [route, title] of routes) {
+    const loading = loadTypeScript(`src/app/dashboard/${route}/loading.tsx`, {
+      "@/components/dashboard-route-skeleton": skeleton,
+    });
+    const html = renderToStaticMarkup(React.createElement(loading.default));
+    assert.ok(html.includes(`<h1>${title}</h1>`), `${route} has a visible heading`);
+    assert.match(html, /aria-busy="true"/);
+  }
+  assert.match(renderToStaticMarkup(React.createElement(loadingContent.DashboardRouteLoadingContent)), /<h1>Overview<\/h1>/);
+  pathname = "/dashboard/events/example-event/edit";
+  assert.match(renderToStaticMarkup(React.createElement(loadingContent.DashboardRouteLoadingContent)), /<h1>Edit event<\/h1>/);
+});
+
+test("loading screen headings use the current language", () => {
+  const heading = loadTypeScript("src/components/dashboard-loading-heading.tsx", {
+    "@/components/preferences-provider": { usePreferences: () => ({ t: (text) => text === "Tickets" ? "Entradas" : text }) },
+  });
+  const html = renderToStaticMarkup(React.createElement(heading.DashboardLoadingHeading, {
+    title: "Tickets",
+    kicker: "TICKETING",
+    description: "Unique QR tickets issued to your guests.",
+  }));
+  assert.match(html, /<h1>Entradas<\/h1>/);
 });
 
 test("raffle navigation has a usable loading screen without fabricated results", () => {

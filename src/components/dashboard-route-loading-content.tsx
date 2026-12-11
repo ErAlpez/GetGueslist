@@ -12,6 +12,19 @@ export function DashboardRouteLoadingContent() {
     return <DashboardOverviewSkeleton />;
   }
 
+  if (pathname === "/dashboard/events/new") {
+    return <DashboardRouteSkeleton route="create-event" />;
+  }
+
+  if (segments[0] === "dashboard" && segments[1] === "events" && segments[2]) {
+    if (segments.length === 4 && segments[3] === "edit") {
+      return <DashboardRouteSkeleton route="edit-event" />;
+    }
+    if (segments.length === 5 && segments[3] === "guestlist" && segments[4] === "add") {
+      return <DashboardRouteSkeleton route="add-guest" />;
+    }
+  }
+
   if (
     segments.length === 3 &&
     segments[0] === "dashboard" &&
@@ -36,6 +49,10 @@ export function DashboardRouteLoadingContent() {
       return <DashboardRouteSkeleton route="billing" />;
     case "/dashboard/settings":
       return <DashboardRouteSkeleton route="settings" />;
+    case "/dashboard/files":
+      return <DashboardRouteSkeleton route="files" />;
+    case "/dashboard/admin/plans":
+      return <DashboardRouteSkeleton route="plans" />;
     default:
       return <DashboardLoadingContent />;
   }

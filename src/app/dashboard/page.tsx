@@ -22,7 +22,15 @@ import { DashboardOverviewSkeleton } from "@/components/dashboard-loading-conten
 import { StatisticCircle, StatisticIconCircle } from "@/components/statistic-circle";
 import "./dashboard.css";
 
-export default async function DashboardPage() {
+export default function DashboardPage() {
+  return (
+    <Suspense fallback={<DashboardOverviewSkeleton />}>
+      <DashboardPageContent />
+    </Suspense>
+  );
+}
+
+async function DashboardPageContent() {
   const [{ locale }, context] = await Promise.all([
     getPreferences(),
     requireWorkspaceSection("overview"),
@@ -120,7 +128,7 @@ async function DashboardOverview({
                 const eventDay = dateParts.find((part) => part.type === "day")?.value ?? "";
 
                 return (
-                  <Link className="dashboard-event" href={`/dashboard/events/${event.id}`} key={event.id} prefetch>
+                  <Link className="dashboard-event" href={`/dashboard/events/${encodeURIComponent(event.slug)}`} key={event.id}>
                     <span className="event-calendar"><small>{eventMonth.toUpperCase()}</small><strong>{eventDay}</strong></span>
                     <span className="dashboard-event-copy"><strong>{event.name}</strong><small>{eventDateFormatter.format(event.startsAt)} · {event.venue || event.format.toLowerCase()}</small></span>
                     <span className={`status-pill status-${event.status.toLowerCase().replaceAll("_", "-")}`}>{event.status.toLowerCase().replaceAll("_", " ")}</span>

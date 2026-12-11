@@ -1,3 +1,5 @@
+import { DashboardLoadingHeading } from "@/components/dashboard-loading-heading";
+
 function LoadingBlock({ className }: { className: string }) {
   return <span aria-hidden="true" className={`dashboard-loading-block ${className}`} />;
 }
@@ -75,12 +77,8 @@ export function DashboardOverviewSkeleton({ includeHeading = true }: { includeHe
       role="status"
     >
       {includeHeading && (
-        <div aria-hidden="true" className="page-heading-row dashboard-loading-page-heading">
-          <div>
-            <LoadingBlock className="dashboard-loading-kicker" />
-            <LoadingBlock className="dashboard-loading-title" />
-            <LoadingBlock className="dashboard-loading-description" />
-          </div>
+        <div className="page-heading-row dashboard-loading-page-heading">
+          <DashboardLoadingHeading title="Overview" kicker="OVERVIEW" description="Here’s the latest from your workspace." />
           <LoadingBlock className="dashboard-loading-heading-action" />
         </div>
       )}

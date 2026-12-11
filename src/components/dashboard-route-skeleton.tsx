@@ -1,16 +1,22 @@
 import type { ReactNode } from "react";
+import { DashboardLoadingHeading } from "@/components/dashboard-loading-heading";
 
-type DashboardRoute = "events" | "event-detail" | "attendees" | "tickets" | "check-in" | "reports" | "billing" | "settings";
+type DashboardRoute = "events" | "event-detail" | "attendees" | "tickets" | "check-in" | "reports" | "billing" | "settings" | "files" | "create-event" | "edit-event" | "add-guest" | "plans";
 
-const routeTitles: Record<DashboardRoute, string> = {
-  events: "My events",
-  "event-detail": "Event details",
-  attendees: "Attendees",
-  tickets: "Tickets",
-  "check-in": "Check-in",
-  reports: "Reports and analytics",
-  billing: "Subscription and billing",
-  settings: "Settings",
+const routeHeadings: Record<DashboardRoute, { title: string; kicker: string; description: string }> = {
+  events: { title: "My events", kicker: "EVENT MANAGEMENT", description: "Manage events and the details that bring them together." },
+  "event-detail": { title: "Event details", kicker: "EVENT MANAGEMENT", description: "Preparing your event details." },
+  attendees: { title: "Attendees", kicker: "ATTENDEE MANAGEMENT", description: "Search attendees and registrations across your workspace." },
+  tickets: { title: "Tickets", kicker: "TICKETING", description: "Unique QR tickets issued to your guests." },
+  "check-in": { title: "Check-in", kicker: "EVENT OPERATIONS", description: "Validate tickets and keep a live record of arrivals." },
+  reports: { title: "Reports & analytics", kicker: "INSIGHTS", description: "Registration and attendance from your workspace data." },
+  billing: { title: "Subscription & billing", kicker: "WORKSPACE", description: "Review your plan, usage, and billing history." },
+  settings: { title: "Settings", kicker: "WORKSPACE", description: "Manage your workspace details and account access." },
+  files: { title: "Workspace files", kicker: "WORKSPACE", description: "Shared files and attachments from your events." },
+  "create-event": { title: "Create an event", kicker: "EVENT SETUP", description: "Start with the essentials. You can add guests and configure modules next." },
+  "edit-event": { title: "Edit event", kicker: "EVENT SETUP", description: "Update your event details, timing, and contact information." },
+  "add-guest": { title: "Add a guest", kicker: "GUEST REGISTRATION", description: "Manually register someone for your event." },
+  plans: { title: "Plan management", kicker: "PLATFORM", description: "Manage plans and workspace subscriptions." },
 };
 
 function SkeletonBlock({ className }: { className: string }) {
@@ -18,19 +24,16 @@ function SkeletonBlock({ className }: { className: string }) {
 }
 
 function SkeletonHeading({ route }: { route: DashboardRoute }) {
+  const { title, kicker, description } = routeHeadings[route];
   return (
-    <div aria-hidden="true" className="dashboard-route-skeleton-heading">
-      <div>
-        <SkeletonBlock className="dashboard-route-skeleton-kicker" />
-        <SkeletonBlock className="dashboard-route-skeleton-title" />
-        <SkeletonBlock className="dashboard-route-skeleton-description" />
-      </div>
+    <div className="page-heading-row dashboard-route-skeleton-heading">
+      <DashboardLoadingHeading title={title} kicker={kicker} description={description} />
       {route === "check-in" ? (
         <div aria-hidden="true" className="dashboard-route-skeleton-header-actions">
           <SkeletonBlock className="dashboard-route-skeleton-header-action-small" />
           <SkeletonBlock className="dashboard-route-skeleton-action" />
         </div>
-      ) : route !== "settings" ? (
+      ) : !["settings", "files", "event-detail", "create-event", "edit-event", "add-guest", "plans"].includes(route) ? (
         <SkeletonBlock className="dashboard-route-skeleton-action" />
       ) : null}
     </div>
@@ -80,7 +83,7 @@ function SkeletonPanel({ children, className = "" }: { children?: ReactNode; cla
 }
 
 function RouteSkeletonContent({ route }: { route: DashboardRoute }) {
-  if (route === "events" || route === "attendees") {
+  if (route === "events" || route === "attendees" || route === "files") {
     const columnCount = route === "events" ? 6 : 5;
     return (
       <div className="dashboard-route-skeleton-listing">
@@ -148,7 +151,16 @@ function RouteSkeletonContent({ route }: { route: DashboardRoute }) {
     );
   }
 
-  if (route === "reports") {
+  if (route === "create-event" || route === "edit-event" || route === "add-guest") {
+    return (
+      <>
+        <SkeletonPanel className="dashboard-route-skeleton-event-wide" />
+        <SkeletonPanel className="dashboard-route-skeleton-event-wide" />
+      </>
+    );
+  }
+
+  if (route === "reports" || route === "plans") {
     return (
       <>
         <SkeletonControls count={4} />
@@ -204,7 +216,7 @@ export function DashboardRouteSkeleton({ route }: { route: DashboardRoute }) {
   return (
     <div
       aria-busy="true"
-      aria-label={`Loading ${routeTitles[route]}`}
+      aria-label={`Loading ${routeHeadings[route].title}`}
       className={`dashboard-route-skeleton dashboard-route-skeleton-${route}`}
       role="status"
     >

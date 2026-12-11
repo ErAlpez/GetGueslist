@@ -135,6 +135,7 @@ export async function getDashboardSummary(workspaceId: string, locale: string) {
       },
       select: {
         id: true,
+        slug: true,
         name: true,
         startsAt: true,
         timezone: true,

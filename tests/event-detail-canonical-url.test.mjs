@@ -23,7 +23,7 @@ function loadTypeScript(file, mocks) {
 test("legacy event IDs redirect using only a lightweight lookup", async () => {
   const queries = [];
   const destination = "/dashboard/events/canonical-event?updated=1";
-  const page = loadTypeScript("src/app/dashboard/events/[eventId]/page.tsx", {
+  const page = loadTypeScript("src/app/dashboard/events/[eventId]/(detail)/page.tsx", {
     "next/link": { __esModule: true, default: ({ children }) => children },
     "next/navigation": {
       notFound: () => { throw new Error("not found"); },
