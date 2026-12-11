@@ -281,7 +281,7 @@ export default async function EventDetailPage({ params, searchParams }: EventDet
         <EventTabLink href={`/dashboard/attendees?event=${event.id}`}>Attendees</EventTabLink>
         <EventTabLink href={`/dashboard/tickets?event=${event.id}`}>Tickets</EventTabLink>
         <EventTabLink href={`/dashboard/check-in?event=${event.id}`}>Check-in</EventTabLink>
-        {canManage && <EventTabLink href={`/dashboard/events/${event.id}/raffle`}>Live raffle</EventTabLink>}
+        {canManage && <Link href={`/dashboard/events/${event.id}/raffle`}>Live raffle</Link>}
         {canManage && <EventTabLink href={`/dashboard/events/${event.id}/communications`}>Automated deliveries</EventTabLink>}
         <a href="#attendance">Attendance</a>
         {canManage && <a href="#feedback">Feedback</a>}

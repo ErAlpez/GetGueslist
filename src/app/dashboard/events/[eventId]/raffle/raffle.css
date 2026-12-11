@@ -107,6 +107,19 @@
 .raffle-history-empty { display: flex; min-height: 145px; flex-direction: column; align-items: center; justify-content: center; gap: 9px; color: #6f8376; font-size: 11px; }
 .raffle-history-note { margin: 17px 0 0; color: #84968a; font-size: 10px; line-height: 1.65; }
 
+.raffle-loading-block {
+  display: block;
+  border-radius: 6px;
+  background: rgba(224, 242, 228, .12);
+  animation: raffle-loading-pulse 1.5s ease-in-out infinite alternate;
+}
+.raffle-loading-event { width: 140px; height: 13px; }
+.raffle-loading-name { width: min(230px, 70%); height: 38px; margin-top: 20px; }
+.raffle-loading-stat { width: 90px; height: 13px; }
+.raffle-loading-history { display: grid; gap: 14px; padding: 22px 0; }
+.raffle-loading-history .raffle-loading-block { height: 34px; }
+
+@keyframes raffle-loading-pulse { from { opacity: .45; } to { opacity: 1; } }
 @keyframes raffle-name-flash { from { opacity: .55; transform: translateY(-3px); } to { opacity: 1; transform: translateY(3px); } }
 
 @media (max-width: 760px) {
@@ -129,5 +142,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .raffle-slot.spinning .raffle-slot-name { animation: none; }
+  .raffle-loading-block { animation: none; }
   .live-raffle-draw { transition: none; }
 }

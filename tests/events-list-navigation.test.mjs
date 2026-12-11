@@ -86,3 +86,21 @@ test("My Events links directly to the canonical event slug", async () => {
   assert.ok(hrefs.includes(`/dashboard/events/${event.slug}`));
   assert.ok(!hrefs.includes(`/dashboard/events/${event.id}`));
 });
+
+test("raffle navigation has a usable loading screen without fabricated results", () => {
+  const loading = loadTypeScript("src/app/dashboard/events/[eventId]/raffle/loading.tsx", {
+    "next/link": {
+      __esModule: true,
+      default: ({ children, ...props }) => React.createElement("a", props, children),
+    },
+    "lucide-react": new Proxy({}, { get: () => () => null }),
+    "./raffle.css": {},
+  });
+  const html = renderToStaticMarkup(React.createElement(loading.default));
+
+  assert.match(html, /<h1>Live Raffle<\/h1>/);
+  assert.match(html, /role="status">Preparing your raffle/);
+  assert.match(html, /href="\/dashboard\/events"/);
+  assert.match(html, /<button[^>]*disabled[^>]*>\s*Spin The Draw<\/button>/);
+  assert.doesNotMatch(html, /No winners yet|Ready to draw|0 Checked In/);
+});
