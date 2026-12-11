@@ -7,8 +7,6 @@ export type ParsedGuestCsvRow = {
   lastName: string;
   email: string;
   phone: string;
-  company: string;
-  position: string;
   category: (typeof attendeeCategories)[number];
   error: string | null;
 };
@@ -26,8 +24,6 @@ const guestRowSchema = z.object({
   lastName: z.string().trim().min(1, "Last name is required.").max(100, "Last name must be 100 characters or fewer."),
   email: z.string().trim().pipe(z.email("Enter a valid email address.")).transform((value) => value.toLowerCase()),
   phone: z.string().trim().max(40, "Phone must be 40 characters or fewer."),
-  company: z.string().trim().max(120, "Company must be 120 characters or fewer."),
-  position: z.string().trim().max(120, "Position must be 120 characters or fewer."),
   category: z.string().trim().transform((value) => (value || "GENERAL").replace(/[\s-]+/g, "_").toUpperCase())
     .pipe(z.enum(attendeeCategories)),
 });
@@ -132,8 +128,6 @@ export function parseGuestCsv(text: string): { rows?: ParsedGuestCsvRow[]; error
         lastName: "",
         email: "",
         phone: "",
-        company: "",
-        position: "",
         category: "GENERAL",
         error: "This row has more columns than the header.",
       };
@@ -144,8 +138,6 @@ export function parseGuestCsv(text: string): { rows?: ParsedGuestCsvRow[]; error
       lastName: getValue("lastname"),
       email: getValue("email"),
       phone: getValue("phone"),
-      company: getValue("company"),
-      position: getValue("position"),
       category: getValue("category"),
     };
     const validation = guestRowSchema.safeParse(candidate);
@@ -157,8 +149,6 @@ export function parseGuestCsv(text: string): { rows?: ParsedGuestCsvRow[]; error
         lastName: candidate.lastName.trim(),
         email: candidate.email.trim(),
         phone: candidate.phone.trim(),
-        company: candidate.company.trim(),
-        position: candidate.position.trim(),
         category: "GENERAL",
         error: validation.error.issues[0]?.message ?? "Check this row’s values.",
       };

@@ -310,11 +310,25 @@ test("guestlist export includes the saved details without dropping legacy column
     "@/lib/workspace": { getWorkspaceContext: async () => ({ workspace: { id: "workspace-1" }, membership: { role: "OWNER" }, subscription: { plan: { features: ["csv_exports", "workspace_exports", "checkin_activity"] } } }) },
     "@/lib/prisma": {
       getPrisma: () => ({
+        registrationForm: {
+          findMany: async () => [{
+            eventId: "event-1",
+            event: { name: "Event" },
+            questions: [
+              { id: "question-diet", label: "Dietary requirement", position: 0 },
+              { id: "question-tshirt", label: "T-shirt size", position: 1 },
+            ],
+          }],
+        },
         eventRegistration: {
           findMany: async () => [{
             attendee: { firstName: "Alex", lastName: "Guest", email: "alex@example.test", phone: null, company: "Existing company", position: "Existing position" },
             event: { name: "Event" }, category: "GENERAL", ticket: null, registeredAt: new Date("2030-01-01T00:00:00Z"),
             age: 0, gender: "MALE",
+            answers: [
+              { questionId: "question-diet", value: "Vegetarian" },
+              { questionId: "question-tshirt", value: ["Medium", "Large"] },
+            ],
           }],
         },
       }),
@@ -323,9 +337,11 @@ test("guestlist export includes the saved details without dropping legacy column
   });
   const response = await route.GET(new Request("http://localhost/api/guestlist/export"));
   const csv = await response.text();
-  assert.match(csv, /"Company","Position"/);
+  assert.doesNotMatch(csv, /"Company"|"Position"/);
   assert.match(csv, /"Age","Gender"/);
-  assert.match(csv, /"Existing company","Existing position"/);
+  assert.match(csv, /"Dietary requirement","T-shirt size"/);
+  assert.match(csv, /"Vegetarian","Medium; Large"/);
+  assert.doesNotMatch(csv, /Existing company|Existing position/);
   assert.match(csv, /"0","MALE"/);
 });
 

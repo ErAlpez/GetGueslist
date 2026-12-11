@@ -13,6 +13,7 @@ import { getPrisma } from "@/lib/prisma";
 import { cancelPaddleCheckoutTransaction } from "@/lib/payment-provider";
 import { getBackgroundJobBatchEnd } from "@/lib/background-job-batches";
 import { uploadSupabaseObject, deleteSupabaseObject, downloadSupabaseObject } from "@/lib/supabase-storage";
+import { formatRegistrationAnswerForCsv, registrationQuestionCsvHeaders, type CsvRegistrationQuestion } from "@/lib/registration-answer-csv";
 
 const guestRowSchema = z.object({
   rowNumber: z.number().int().positive(),
@@ -20,8 +21,6 @@ const guestRowSchema = z.object({
   lastName: z.string(),
   email: z.string(),
   phone: z.string(),
-  company: z.string(),
-  position: z.string(),
   category: z.enum(attendeeCategories),
   error: z.string().nullable(),
 });
@@ -391,8 +390,6 @@ async function processGuestCsvImport(job: NonNullable<Awaited<ReturnType<typeof 
         lastName: row.lastName,
         email: row.email,
         phone: row.phone || null,
-        company: row.company || null,
-        position: row.position || null,
       }));
     if (newAttendees.length) {
       await transaction.attendee.createMany({ data: newAttendees });
@@ -640,7 +637,35 @@ async function buildAttendeeCsv(workspaceId: string, filters: z.infer<typeof exp
     throw new BackgroundJobError("The export date filters are invalid. Please adjust them and try again.");
   }
 
-  const registrations = await getPrisma().eventRegistration.findMany({
+  const prisma = getPrisma();
+  const registrationForms = await prisma.registrationForm.findMany({
+    where: {
+      event: {
+        workspaceId,
+        ...(filters.eventId ? { id: filters.eventId } : {}),
+      },
+    },
+    select: {
+      eventId: true,
+      event: { select: { name: true } },
+      questions: {
+        select: { id: true, label: true, position: true },
+        orderBy: { position: "asc" },
+      },
+    },
+    orderBy: { eventId: "asc" },
+  });
+  const customQuestions: CsvRegistrationQuestion[] = registrationForms.flatMap((form) =>
+    form.questions.map((question) => ({
+      id: question.id,
+      label: question.label,
+      position: question.position,
+      eventName: form.event.name,
+    })),
+  );
+  const customQuestionHeaders = registrationQuestionCsvHeaders(customQuestions, !filters.eventId);
+
+  const registrations = await prisma.eventRegistration.findMany({
     where: {
       event: { workspaceId, ...(filters.eventId ? { id: filters.eventId } : {}) },
       ...(filters.category ? { category: filters.category } : {}),
@@ -663,6 +688,7 @@ async function buildAttendeeCsv(workspaceId: string, filters: z.infer<typeof exp
     include: {
       attendee: true,
       event: { select: { name: true } },
+      answers: { select: { questionId: true, value: true } },
       ticket: {
         select: {
           displayId: true,
@@ -686,18 +712,17 @@ async function buildAttendeeCsv(workspaceId: string, filters: z.infer<typeof exp
   };
   const rows = [
     [
-      "First name", "Last name", "Email", "Phone", "Company", "Position", "Event", "Category",
+      "First name", "Last name", "Email", "Phone", "Event", "Category",
       "RSVP", "Meal", "Sessions", "Ticket ID",
       ...(filters.canViewTicketStatus ? ["Ticket status"] : []),
       "Registration date", "Check-in time", "Age", "Gender",
+      ...customQuestionHeaders,
     ],
     ...registrations.map((registration) => [
       registration.attendee.firstName,
       registration.attendee.lastName,
       registration.attendee.email,
       registration.attendee.phone,
-      registration.attendee.company,
-      registration.attendee.position,
       registration.event.name,
       registration.category,
       registration.rsvpStatus,
@@ -709,6 +734,10 @@ async function buildAttendeeCsv(workspaceId: string, filters: z.infer<typeof exp
       registration.ticket?.attendanceLogs[0]?.createdAt.toISOString() ?? "",
       registration.age,
       registration.gender,
+      ...customQuestions.map((question) => {
+        const answer = registration.answers.find((item) => item.questionId === question.id);
+        return formatRegistrationAnswerForCsv(answer?.value);
+      }),
     ]),
   ];
 

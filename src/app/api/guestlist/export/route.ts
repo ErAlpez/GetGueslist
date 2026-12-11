@@ -5,6 +5,7 @@ import { exclusiveDateEnd, parseDateParam } from "@/lib/date-range";
 import { workspaceHasFeature } from "@/lib/plan-features";
 import { workspaceRoleCanAccessSection } from "@/lib/workspace-roles";
 import { enqueueAttendeeExport } from "@/lib/background-jobs";
+import { formatRegistrationAnswerForCsv, registrationQuestionCsvHeaders, type CsvRegistrationQuestion } from "@/lib/registration-answer-csv";
 
 export const maxDuration = 60;
 
@@ -77,11 +78,40 @@ export async function GET(request: Request) {
       },
     } : {}),
   };
+  const registrationForms = prisma.registrationForm?.findMany
+    ? await prisma.registrationForm.findMany({
+        where: {
+          event: {
+            workspaceId: context.workspace.id,
+            ...(eventId ? { id: eventId } : {}),
+          },
+        },
+        select: {
+          eventId: true,
+          event: { select: { name: true } },
+          questions: {
+            select: { id: true, label: true, position: true },
+            orderBy: { position: "asc" },
+          },
+        },
+        orderBy: { eventId: "asc" },
+      })
+    : [];
+  const customQuestions: CsvRegistrationQuestion[] = registrationForms.flatMap((form) =>
+    form.questions.map((question) => ({
+      id: question.id,
+      label: question.label,
+      position: question.position,
+      eventName: form.event.name,
+    })),
+  );
+  const customQuestionHeaders = registrationQuestionCsvHeaders(customQuestions, !eventId);
   const columns = [
-    "First name", "Last name", "Email", "Phone", "Company", "Position", "Event", "Category",
+    "First name", "Last name", "Email", "Phone", "Event", "Category",
     "RSVP", "Meal", "Sessions", "Ticket ID",
     ...(canViewTicketStatus ? ["Ticket status"] : []),
     "Registration date", "Check-in time", "Age", "Gender",
+    ...customQuestionHeaders,
   ];
   const pageSize = 1_000;
   const encoder = new TextEncoder();
@@ -109,8 +139,6 @@ export async function GET(request: Request) {
                 lastName: true,
                 email: true,
                 phone: true,
-                company: true,
-                position: true,
               },
             },
             event: { select: { name: true } },
@@ -126,6 +154,7 @@ export async function GET(request: Request) {
                 },
               },
             },
+            answers: { select: { questionId: true, value: true } },
           },
           orderBy: [{ registeredAt: "asc" }, { id: "asc" }],
           take: pageSize,
@@ -141,8 +170,6 @@ export async function GET(request: Request) {
           registration.attendee.lastName,
           registration.attendee.email,
           registration.attendee.phone,
-          registration.attendee.company,
-          registration.attendee.position,
           registration.event.name,
           registration.category,
           registration.rsvpStatus,
@@ -154,6 +181,10 @@ export async function GET(request: Request) {
           registration.ticket?.attendanceLogs[0]?.createdAt.toISOString() ?? "",
           registration.age,
           registration.gender,
+          ...customQuestions.map((question) => {
+            const answer = registration.answers?.find((item) => item.questionId === question.id);
+            return formatRegistrationAnswerForCsv(answer?.value);
+          }),
         ]);
         controller.enqueue(encoder.encode(`${rows.map((row) => row.map(csvCell).join(",")).join("\r\n")}\r\n`));
         if (registrations.length < pageSize) {

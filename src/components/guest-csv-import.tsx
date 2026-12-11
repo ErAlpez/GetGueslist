@@ -12,9 +12,9 @@ import {
 import { postDashboardMutation } from "@/components/dashboard-mutation-request";
 
 const csvTemplate = [
-  "First name,Last name,Email,Phone,Company,Position,Category",
-  "Jordan,Lee,jordan@example.com,+639171234567,Acme,Designer,GENERAL",
-  "Taylor,Reed,taylor@example.com,,,,VIP",
+  "First name,Last name,Email,Phone,Category",
+  "Jordan,Lee,jordan@example.com,+639171234567,GENERAL",
+  "Taylor,Reed,taylor@example.com,,VIP",
 ].join("\r\n");
 const csvTemplateHref = `data:text/csv;charset=utf-8,${encodeURIComponent(csvTemplate)}`;
 
@@ -148,7 +148,7 @@ export function GuestCsvImport({
             <a download="attendees-import-template.csv" href={csvTemplateHref}>Download template</a>
           </div>
           <p className="guest-csv-import-help">
-            Required columns: First name, Last name, Email. Phone, Company, Position, and Category are optional.
+            Required columns: First name, Last name, Email. Phone and Category are optional.
             Up to 1,000 guests per file; existing contacts are reused, and guests already registered are skipped.
             QR tickets are created but aren’t emailed automatically.
           </p>
