@@ -19,12 +19,14 @@ export function LiveRafflePicker({
   checkedInCount,
   eventId,
   eventName,
+  eventSlug,
   initialEntries,
   initialWinners,
 }: {
   checkedInCount: number;
   eventId: string;
   eventName: string;
+  eventSlug: string;
   initialEntries: RaffleEntry[];
   initialWinners: RaffleWinner[];
 }) {
@@ -139,7 +141,7 @@ export function LiveRafflePicker({
   return (
     <main className="live-raffle">
       <header className="live-raffle-topbar">
-        <Link className="live-raffle-back" href={`/dashboard/events/${eventId}`}>
+        <Link className="live-raffle-back" href={`/dashboard/events/${encodeURIComponent(eventSlug)}`}>
           <ArrowLeft aria-hidden="true" size={16} /> Back to event
         </Link>
         <span className="live-raffle-event">{eventName}</span>

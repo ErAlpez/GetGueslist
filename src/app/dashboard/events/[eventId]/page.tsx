@@ -24,7 +24,6 @@ export const maxDuration = 60;
 import { EventCheckpointsManager } from "@/components/event-checkpoints-manager";
 import { EventAttachmentsManager } from "@/components/event-attachments-manager";
 import { EventMoreMenu } from "@/components/event-more-menu";
-import { EventTabLink } from "@/components/event-tab-link";
 import {
   publishEventAction,
   unpublishEventAction,
@@ -278,11 +277,11 @@ export default async function EventDetailPage({ params, searchParams }: EventDet
 
       <nav aria-label="Event navigation" className="event-tabs">
         <a className="active" href="#overview">Overview</a>
-        <EventTabLink href={`/dashboard/attendees?event=${event.id}`}>Attendees</EventTabLink>
-        <EventTabLink href={`/dashboard/tickets?event=${event.id}`}>Tickets</EventTabLink>
-        <EventTabLink href={`/dashboard/check-in?event=${event.id}`}>Check-in</EventTabLink>
+        <Link href={`/dashboard/attendees?event=${event.id}`}>Attendees</Link>
+        <Link href={`/dashboard/tickets?event=${event.id}`}>Tickets</Link>
+        <Link href={`/dashboard/check-in?event=${event.id}`}>Check-in</Link>
         {canManage && <Link href={`/dashboard/events/${event.id}/raffle`}>Live raffle</Link>}
-        {canManage && <EventTabLink href={`/dashboard/events/${event.id}/communications`}>Automated deliveries</EventTabLink>}
+        {canManage && <Link href={`/dashboard/events/${event.id}/communications`}>Automated deliveries</Link>}
         <a href="#attendance">Attendance</a>
         {canManage && <a href="#feedback">Feedback</a>}
         {canManage && <a href="#registration-form">Registration form</a>}

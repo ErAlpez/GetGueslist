@@ -13,7 +13,7 @@ export default async function RafflePage({ params }: RafflePageProps) {
   const context = await requireWorkspacePermission("events.manage", `/dashboard/events/${encodeURIComponent(eventId)}`);
   const event = await getPrisma().event.findFirst({
     where: { id: eventId, workspaceId: context.workspace.id, archivedAt: null },
-    select: { id: true, name: true },
+    select: { id: true, name: true, slug: true },
   });
   if (!event) notFound();
 
@@ -52,6 +52,7 @@ export default async function RafflePage({ params }: RafflePageProps) {
       checkedInCount={checkedInCount}
       eventId={event.id}
       eventName={event.name}
+      eventSlug={event.slug}
       initialEntries={eligible.map((registration) => ({
         id: registration.id,
         name: `${registration.attendee.firstName} ${registration.attendee.lastName}`,
