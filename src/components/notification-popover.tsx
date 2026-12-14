@@ -74,7 +74,6 @@ export function NotificationPopover() {
   const [error, setError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
   const [notificationPulse, setNotificationPulse] = useState(0);
-  const [streamConnected, setStreamConnected] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const notificationsRef = useRef<GuestNotification[]>([]);
@@ -141,19 +140,25 @@ export function NotificationPopover() {
 
   useEffect(() => {
     let active = true;
-    let inFlight = false;
+    let inFlight: AbortController | null = null;
+    let refreshPending = false;
 
     async function loadNotifications() {
-      if (inFlight) return;
-      inFlight = true;
+      if (document.visibilityState !== "visible") return;
+      if (inFlight) {
+        refreshPending = true;
+        return;
+      }
+      const controller = new AbortController();
+      inFlight = controller;
 
       try {
-        const response = await getNotifications();
+        const response = await getNotifications({ signal: controller.signal });
         if (!response.ok) throw new Error(t("Could not load notifications."));
         const payload: unknown = await response.json();
         if (!isNotificationResponse(payload)) throw new Error(t("Could not load notifications."));
 
-        if (!active) return;
+        if (!active || controller.signal.aborted || document.visibilityState !== "visible") return;
         const previous = new Map(notificationsRef.current.map((notification) => [notification.id, notification.seenAt]));
         const hasNewNotification = notificationsInitializedRef.current && payload.notifications.some(
           (notification) => !previous.has(notification.id),
@@ -170,27 +175,42 @@ export function NotificationPopover() {
         if (hasNewNotification) {
           setNotificationPulse((current) => current + 1);
           playNotificationSound();
+          window.dispatchEvent(new Event("venuguestpass:activity"));
         }
       } catch {
-        if (active) setError(t("Could not load notifications."));
+        if (active && !controller.signal.aborted) setError(t("Could not load notifications."));
       } finally {
-        inFlight = false;
+        inFlight = null;
         if (active) setLoading(false);
+        if (active && refreshPending && document.visibilityState === "visible") {
+          refreshPending = false;
+          void loadNotifications();
+        }
       }
     }
 
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        void loadNotifications();
+      } else {
+        refreshPending = false;
+        inFlight?.abort();
+      }
+    };
+
     void loadNotifications();
-    const intervalId = streamConnected
-      ? undefined
-      : window.setInterval(() => {
-          void loadNotifications();
-        }, 15_000);
+    const intervalId = window.setInterval(() => {
+      void loadNotifications();
+    }, 15_000);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
       active = false;
-      if (intervalId !== undefined) window.clearInterval(intervalId);
+      inFlight?.abort();
+      window.clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [refreshKey, streamConnected, t]);
+  }, [refreshKey, t]);
 
   useEffect(() => {
     if (!open) return;
@@ -264,27 +284,6 @@ export function NotificationPopover() {
     const timer = window.setTimeout(() => setClock(Date.now()), Math.min(...expirations) - now);
     return () => window.clearTimeout(timer);
   }, [notifications, clock]);
-
-  useEffect(() => {
-    const source = new EventSource("/api/notifications/stream");
-    const refresh = () => setRefreshKey((current) => current + 1);
-    const refreshDashboard = () => {
-      refresh();
-      window.dispatchEvent(new Event("venuguestpass:activity"));
-    };
-    const handleStreamError = () => setError(t("Live notification updates are temporarily unavailable."));
-
-    source.addEventListener("sync", refresh);
-    source.addEventListener("registration", refreshDashboard);
-    source.addEventListener("check-in", refreshDashboard);
-    source.addEventListener("stream-error", handleStreamError);
-    source.onopen = () => setStreamConnected(true);
-    source.onerror = () => setStreamConnected(false);
-
-    return () => {
-      source.close();
-    };
-  }, [t]);
 
   useEffect(() => {
     if (!open) return;
